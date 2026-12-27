@@ -111,11 +111,73 @@ export function cloneZonesForNewBranch(
   return [];
 }
 
+export function normalizeWilayaWhatsapp(raw?: string | null): string {
+  if (typeof raw !== 'string') return '';
+  const digits = raw.replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('0') && digits.length === 10) {
+    return `213${digits.slice(1)}`;
+  }
+  return digits;
+}
+
+export function resolveWilayaWhatsapp(
+  wilaya: Pick<Wilaya, 'whatsappNumber'> | null | undefined,
+  fallbackWhatsapp: string
+): { number: string; isFallback: boolean } {
+  const custom = normalizeWilayaWhatsapp(wilaya?.whatsappNumber);
+  if (custom) {
+    return { number: custom, isFallback: false };
+  }
+  return { number: fallbackWhatsapp, isFallback: true };
+}
+
+export function resolveWilayaMinDeliveryFee(
+  wilaya: Pick<Wilaya, 'minDeliveryFee'> | null | undefined,
+  fallbackFee: number
+): number {
+  const raw = wilaya?.minDeliveryFee;
+  if (typeof raw === 'number' && Number.isFinite(raw) && raw >= 0) {
+    return Math.round(raw);
+  }
+  return Math.max(0, Math.round(fallbackFee));
+}
+
+export function resolveWilayaHours(
+  wilaya: Pick<Wilaya, 'openTime' | 'closeTime'> | null | undefined,
+  fallbackOpenTime: string,
+  fallbackCloseTime: string
+): { openTime: string; closeTime: string; isCustom: boolean } {
+  const open = typeof wilaya?.openTime === 'string' ? wilaya.openTime.trim() : '';
+  const close = typeof wilaya?.closeTime === 'string' ? wilaya.closeTime.trim() : '';
+  if (open && close) {
+    return { openTime: open, closeTime: close, isCustom: true };
+  }
+  return { openTime: fallbackOpenTime, closeTime: fallbackCloseTime, isCustom: false };
+}
+
 export function normalizeWilayasList(raw: unknown, fallback: Wilaya[]): Wilaya[] {
   if (!Array.isArray(raw) || raw.length === 0) return fallback;
   const cleaned = raw
     .filter((w): w is Wilaya => Boolean(w && typeof w.id === 'string' && typeof w.name === 'string' && w.name.trim()))
-    .map((w) => ({ id: w.id.trim(), name: w.name.trim() }));
+    .map((w) => {
+      const entry: Wilaya = { id: w.id.trim(), name: w.name.trim() };
+      if (typeof w.openTime === 'string') entry.openTime = w.openTime.trim();
+      if (typeof w.closeTime === 'string') entry.closeTime = w.closeTime.trim();
+      if (typeof w.whatsappNumber === 'string') {
+        entry.whatsappNumber = normalizeWilayaWhatsapp(w.whatsappNumber);
+      }
+      if (
+        w.minDeliveryFee !== undefined &&
+        w.minDeliveryFee !== null &&
+        String(w.minDeliveryFee).trim() !== '' &&
+        Number.isFinite(Number(w.minDeliveryFee)) &&
+        Number(w.minDeliveryFee) >= 0
+      ) {
+        entry.minDeliveryFee = Math.round(Number(w.minDeliveryFee));
+      }
+      return entry;
+    });
   return cleaned.length > 0 ? cleaned : fallback;
 }
 

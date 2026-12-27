@@ -6,8 +6,13 @@ import {
   cloneZonesForNewBranch,
   getBranchesForWilaya,
   getZonesForBranch,
+  normalizeWilayasList,
   resolveDeliveryFee,
+  resolveWilayaHours,
+  resolveWilayaMinDeliveryFee,
+  resolveWilayaWhatsapp,
 } from './delivery';
+import { DEFAULT_STORE_SETTINGS, evaluateBranchStatus } from './store';
 import { buildCartLines, buildWhatsAppOrderMessage, validateOrderForm } from './cart';
 
 test('default Wilayas and Annaba seeded delivery zones cover all 17 municipalities across both branches', () => {
@@ -134,4 +139,65 @@ test('strict cart checkout validation requires Wilaya and Zone when enabled and 
   assert.ok(msg.includes('تكلفة التوصيل: 250 دج'));
   assert.ok(msg.includes('المجموع الإجمالي: 2250 دج'));
   assert.equal(msg.includes('أدنى'), false);
+});
+
+test('per-wilaya whatsapp, min delivery fee, hours, and empty new wilaya preservation work accurately', () => {
+  const guelmaEmpty: import('../types/menu').Wilaya = {
+    id: 'guelma',
+    name: 'قالمة',
+    openTime: '',
+    closeTime: '',
+    whatsappNumber: '',
+  };
+  const annabaFull: import('../types/menu').Wilaya = {
+    id: 'annaba',
+    name: 'عنابة',
+    openTime: '10:00',
+    closeTime: '23:00',
+    whatsappNumber: '0550112233',
+    minDeliveryFee: 150,
+  };
+
+  assert.deepEqual(resolveWilayaWhatsapp(annabaFull, '213557005094'), {
+    number: '213550112233',
+    isFallback: false,
+  });
+  assert.deepEqual(resolveWilayaWhatsapp(guelmaEmpty, '213557005094'), {
+    number: '213557005094',
+    isFallback: true,
+  });
+
+  assert.equal(resolveWilayaMinDeliveryFee(annabaFull, 100), 150);
+  assert.equal(resolveWilayaMinDeliveryFee(guelmaEmpty, 120), 120);
+  assert.equal(resolveWilayaMinDeliveryFee({ minDeliveryFee: 0 }, 120), 0);
+
+  assert.deepEqual(resolveWilayaHours(annabaFull, '11:00', '22:00'), {
+    openTime: '10:00',
+    closeTime: '23:00',
+    isCustom: true,
+  });
+  assert.deepEqual(resolveWilayaHours(guelmaEmpty, '11:00', '22:00'), {
+    openTime: '11:00',
+    closeTime: '22:00',
+    isCustom: false,
+  });
+
+  const normalized = normalizeWilayasList([guelmaEmpty, annabaFull], DEFAULT_WILAYAS);
+  assert.equal(normalized[0].whatsappNumber, '');
+  assert.equal(normalized[0].openTime, '');
+  assert.equal(normalized[0].minDeliveryFee, undefined);
+  assert.equal(normalized[1].whatsappNumber, '213550112233');
+  assert.equal(normalized[1].minDeliveryFee, 150);
+
+  // Branch status respects its wilaya's hours in auto mode (10:30 = 630 min: open in Annaba 10-23, closed in global 11-22)
+  const branchInAnnaba = { id: 'elhadjar', name: 'الحجار', wilayaId: 'annaba' };
+  const branchInGuelma = { id: 'g1', name: 'فرع قالمة', wilayaId: 'guelma' };
+  assert.equal(
+    evaluateBranchStatus(DEFAULT_STORE_SETTINGS, branchInAnnaba, 630, [annabaFull, guelmaEmpty]).isOpen,
+    true
+  );
+  assert.equal(
+    evaluateBranchStatus(DEFAULT_STORE_SETTINGS, branchInGuelma, 630, [annabaFull, guelmaEmpty]).isOpen,
+    false
+  );
 });

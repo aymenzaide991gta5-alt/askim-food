@@ -5,8 +5,11 @@ import {
   EvaluatedStoreStatus,
   MenuItem,
   StoreSettings,
+  Wilaya,
 } from '../types/menu';
 import { CLOSE_HOUR, DELIVERY_MIN_FEE, OPEN_HOUR, WHATSAPP_NUMBER } from '../data/menu';
+
+export const DEFAULT_ADMIN_PASSWORD = 'askim2026';
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   openTime: `${String(OPEN_HOUR).padStart(2, '0')}:00`,
@@ -171,7 +174,21 @@ export function normalizeStoreSettings(raw: unknown): StoreSettings {
     }
   }
 
-  return { openTime, closeTime, mode, reason, whatsappNumber, deliveryFee, branchOverrides };
+  const adminPassword =
+    typeof obj.adminPassword === 'string' && obj.adminPassword.trim()
+      ? obj.adminPassword.trim()
+      : undefined;
+
+  return {
+    openTime,
+    closeTime,
+    mode,
+    reason,
+    whatsappNumber,
+    deliveryFee,
+    ...(adminPassword ? { adminPassword } : {}),
+    branchOverrides,
+  };
 }
 
 /**
@@ -262,11 +279,27 @@ export function evaluateStoreStatus(
  */
 export function evaluateBranchStatus(
   settings: StoreSettings,
-  branch: Pick<BranchInfo, 'id' | 'name'>,
-  currentMinutes = getAlgiersMinutes()
+  branch: Pick<BranchInfo, 'id' | 'name' | 'wilayaId'>,
+  currentMinutes = getAlgiersMinutes(),
+  wilayas?: Wilaya[]
 ): EvaluatedBranchStatus {
   const safe = normalizeStoreSettings(settings);
-  const base = evaluateStoreStatus(safe, currentMinutes);
+  const wilaya =
+    wilayas && branch.wilayaId
+      ? wilayas.find((w) => w.id === branch.wilayaId) ?? null
+      : null;
+  const effectiveOpen =
+    wilaya?.openTime && parseTimeToMinutes(wilaya.openTime) !== null
+      ? wilaya.openTime
+      : safe.openTime;
+  const effectiveClose =
+    wilaya?.closeTime && parseTimeToMinutes(wilaya.closeTime) !== null
+      ? wilaya.closeTime
+      : safe.closeTime;
+  const base = evaluateStoreStatus(
+    { ...safe, openTime: effectiveOpen, closeTime: effectiveClose },
+    currentMinutes
+  );
   const override = safe.branchOverrides?.[branch.id];
   const branchReason = typeof override?.reason === 'string' ? override.reason.trim() : '';
 
@@ -311,11 +344,12 @@ export function evaluateBranchStatus(
 export function evaluateAllBranchStatuses(
   settings: StoreSettings,
   branches: BranchInfo[],
-  currentMinutes = getAlgiersMinutes()
+  currentMinutes = getAlgiersMinutes(),
+  wilayas?: Wilaya[]
 ): Record<string, EvaluatedBranchStatus> {
   const map: Record<string, EvaluatedBranchStatus> = {};
   for (const branch of branches) {
-    map[branch.id] = evaluateBranchStatus(settings, branch, currentMinutes);
+    map[branch.id] = evaluateBranchStatus(settings, branch, currentMinutes, wilayas);
   }
   return map;
 }

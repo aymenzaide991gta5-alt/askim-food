@@ -25,8 +25,10 @@ import {
   getBranchesForWilaya,
   getZonesForBranch,
   resolveDeliveryFee,
+  resolveWilayaMinDeliveryFee,
+  resolveWilayaWhatsapp,
 } from '../utils/delivery';
-import { getClosedReasonText } from '../utils/store';
+import { formatWhatsappDisplay, getClosedReasonText } from '../utils/store';
 import { DeliveryMapPicker } from './DeliveryMapPicker';
 
 interface CartDrawerProps {
@@ -119,13 +121,23 @@ export function CartDrawer({
           zoneName: prev.branch === defaultBranchName ? prev.zoneName : '',
         }));
       }
-    } else if (wilayaChanged && open) {
+    } else if (wilayaChanged) {
       lastDefaultWilayaRef.current = targetWilayaId;
-      setForm((prev) => ({
-        ...prev,
-        wilayaId: prev.wilayaId || targetWilayaId,
-        wilayaName: prev.wilayaName || targetWilayaName,
-      }));
+      setForm((prev) => {
+        const existingBranch = prev.branch
+          ? branches.find((b) => b.name === prev.branch)
+          : undefined;
+        const keepBranch =
+          existingBranch && getBranchWilayaId(existingBranch) === targetWilayaId;
+        return {
+          ...prev,
+          wilayaId: targetWilayaId,
+          wilayaName: targetWilayaName,
+          branch: keepBranch ? prev.branch : '',
+          zoneId: keepBranch ? prev.zoneId : '',
+          zoneName: keepBranch ? prev.zoneName : '',
+        };
+      });
     } else if (open && !wasOpenRef.current) {
       setForm((prev) => ({
         ...prev,
@@ -180,28 +192,35 @@ export function CartDrawer({
 
   if (!open) return null;
 
+  const cartWhatsapp = resolveWilayaWhatsapp(activeWilaya, whatsappNumber);
+  const cartFallbackFee = resolveWilayaMinDeliveryFee(activeWilaya, deliveryFee);
   const subtotal = calculateSubtotal(lines);
   const effectiveDeliveryFee = resolveDeliveryFee(
     deliveryZones,
     selectedBranch?.id,
     selectedZone?.id,
-    deliveryFee
+    cartFallbackFee
   );
   const total = calculateTotal(subtotal, effectiveDeliveryFee);
   const hasAnyItems = regularLines.length > 0 || randomBatches.length > 0;
   const selectedBranchStatus = selectedBranch ? branchStatuses[selectedBranch.id] ?? null : null;
-  const allClosed = !storeStatus.isOpen;
+  const openBranches = wilayaBranches.filter((b) =>
+    branchStatuses[b.id] ? branchStatuses[b.id].isOpen : true
+  );
+  const allClosed = wilayaBranches.length > 0 ? openBranches.length === 0 : !storeStatus.isOpen;
+  const cartClosedStatus =
+    (selectedBranchStatus && !selectedBranchStatus.isOpen
+      ? selectedBranchStatus
+      : wilayaBranches.map((b) => branchStatuses[b.id]).find((s) => s && !s.isOpen)) ??
+    storeStatus;
   const selectedBranchClosed = Boolean(
     !allClosed && selectedBranch && selectedBranchStatus && !selectedBranchStatus.isOpen
-  );
-  const openBranches = branches.filter((b) =>
-    branchStatuses[b.id] ? branchStatuses[b.id].isOpen : true
   );
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (allClosed) {
-      setError(`المحل مغلق حالياً — ${getClosedReasonText(storeStatus)}`);
+      setError(`المحل مغلق حالياً — ${getClosedReasonText(cartClosedStatus)}`);
       return;
     }
     if (selectedBranchClosed && selectedBranch) {
@@ -231,7 +250,7 @@ export function CartDrawer({
       deliveryZones,
       matchedBranch?.id,
       selectedZone?.id,
-      deliveryFee
+      cartFallbackFee
     );
     const finalTotal = calculateTotal(subtotal, finalFee);
     const orderRecord: OrderRecord = {
@@ -256,8 +275,12 @@ export function CartDrawer({
       total: finalTotal,
     };
     onOrderSubmitted(orderRecord);
-    const url = buildWhatsAppUrl(lines, normalizedForm, whatsappNumber, finalFee);
-    onNotify('تم تسجيل الطلب وتجهيزه للإرسال عبر واتساب');
+    const url = buildWhatsAppUrl(lines, normalizedForm, cartWhatsapp.number, finalFee);
+    onNotify(
+      cartWhatsapp.isFallback
+        ? `تم تسجيل الطلب وإرساله إلى الرقم الافتراضي (${formatWhatsappDisplay(cartWhatsapp.number)})`
+        : `تم تسجيل الطلب وتجهيزه لواتساب ولاية ${activeWilaya?.name ?? ''}`
+    );
     const a = document.createElement('a');
     a.href = url;
     a.target = '_blank';
@@ -589,7 +612,7 @@ export function CartDrawer({
                   </>
                 ) : (
                   <p className="rounded-lg border border-white/10 bg-[#181818] px-3 py-2 text-xs text-neutral-400">
-                    التوصيل لهذا الفرع وفق التعريفة الافتراضية ({formatPrice(deliveryFee)}).
+                    التوصيل لهذا الفرع وفق التعريفة الابتدائية للولاية ({formatPrice(cartFallbackFee)}).
                   </p>
                 )}
               </div>
@@ -650,6 +673,13 @@ export function CartDrawer({
             <DeliveryMapPicker
               value={form.location ?? null}
               onChange={(loc) => setForm((prev) => ({ ...prev, location: loc }))}
+              wilayaName={activeWilaya?.name}
+              onPlaceAddress={(addr) =>
+                setForm((prev) => ({
+                  ...prev,
+                  address: prev.address.trim() ? prev.address : addr,
+                }))
+              }
             />
 
             {error && (
@@ -676,7 +706,7 @@ export function CartDrawer({
                 <span>المحل مغلق حالياً</span>
               </div>
               <p className="text-xs font-bold text-red-100 leading-relaxed">
-                {getClosedReasonText(storeStatus)}
+                {getClosedReasonText(cartClosedStatus)}
               </p>
             </div>
           ) : selectedBranchClosed && selectedBranch ? (
@@ -737,15 +767,28 @@ export function CartDrawer({
               )}
             </div>
           ) : (
-            <button
-              type="submit"
-              form="whatsapp-order-form"
-              data-testid="cart-whatsapp-submit-btn"
-              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#22c55e] px-5 py-3.5 text-sm font-black text-white transition-colors hover:bg-[#16a34a] focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2 cursor-pointer"
-            >
-              <MessageCircle className="h-4 w-4" aria-hidden="true" />
-              <span>إرسال الطلب عبر واتساب</span>
-            </button>
+            <div className="space-y-2">
+              {cartWhatsapp.isFallback && activeWilaya && (
+                <p
+                  data-testid="cart-whatsapp-fallback-note"
+                  className="rounded-lg border border-amber-500/40 bg-amber-950/50 px-3 py-1.5 text-[11px] font-bold text-amber-200 text-center"
+                >
+                  لا يوجد رقم واتساب خاص بولاية {activeWilaya.name} — سيتم الإرسال إلى الرقم الافتراضي ({formatWhatsappDisplay(cartWhatsapp.number)}).
+                </p>
+              )}
+              <button
+                type="submit"
+                form="whatsapp-order-form"
+                data-testid="cart-whatsapp-submit-btn"
+                data-whatsapp-number={cartWhatsapp.number}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#22c55e] px-5 py-3.5 text-sm font-black text-white transition-colors hover:bg-[#16a34a] focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2 cursor-pointer"
+              >
+                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  إرسال الطلب عبر واتساب {activeWilaya ? `(${activeWilaya.name})` : ''}
+                </span>
+              </button>
+            </div>
           )}
         </div>
       </div>

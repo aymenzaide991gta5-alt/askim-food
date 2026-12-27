@@ -34,8 +34,8 @@ export function BranchMapModal({ branch, onClose }: BranchMapModalProps) {
 
   const loc = branch.location ?? null;
   const mapsUrl = loc
-    ? `https://www.google.com/maps/search/?api=1&query=${loc.lat.toFixed(6)},${loc.lng.toFixed(6)}`
-    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`Askim Food ${branch.name} ${branch.address} Annaba`)}`;
+    ? `https://www.google.com/maps/dir/?api=1&destination=${loc.lat.toFixed(6)},${loc.lng.toFixed(6)}`
+    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`Askim Food ${branch.name} ${branch.address} Algeria`)}`;
 
   return (
     <div
@@ -94,8 +94,9 @@ export function BranchMapModal({ branch, onClose }: BranchMapModalProps) {
                   defaultCenter={loc}
                   defaultZoom={16}
                   gestureHandling="greedy"
-                  mapTypeControl={false}
+                  mapTypeControl
                   streetViewControl={false}
+                  fullscreenControl={false}
                   className="h-full w-full"
                 >
                   <AdvancedMarker position={loc} title={`Askim Food - ${branch.name}`}>
@@ -147,7 +148,7 @@ export function BranchMapModal({ branch, onClose }: BranchMapModalProps) {
             className="inline-flex items-center gap-1.5 rounded-lg bg-[#f7e300] px-4 py-2 text-xs font-black text-[#0a0a0a] hover:bg-[#ffed29]"
           >
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>فتح في خرائط جوجل</span>
+            <span>{loc ? 'الاتجاهات في خرائط جوجل' : 'فتح في خرائط جوجل'}</span>
           </a>
         </div>
       </div>

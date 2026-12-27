@@ -94,6 +94,10 @@ export interface RandomCartBatchView {
 export interface Wilaya {
   id: string;
   name: string;
+  openTime?: string;
+  closeTime?: string;
+  whatsappNumber?: string;
+  minDeliveryFee?: number;
 }
 
 export interface DeliveryZone {
@@ -209,6 +213,7 @@ export interface StoreSettings {
   reason: string;
   whatsappNumber?: string;
   deliveryFee?: number;
+  adminPassword?: string;
   branchOverrides?: Record<string, BranchStatusOverride>;
 }
 

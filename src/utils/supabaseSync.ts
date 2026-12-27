@@ -19,6 +19,7 @@ import {
 } from '../types/menu';
 import { DEFAULT_WILAYA_ID } from '../data/delivery';
 import {
+  DEFAULT_ADMIN_PASSWORD,
   DEFAULT_STORE_SETTINGS,
   buildBranchGoogleMapsUrl,
   evaluateBranchStatus,
@@ -26,6 +27,7 @@ import {
   getStoreWhatsappNumber,
   normalizeStoreSettings,
 } from './store';
+import { normalizeWilayaWhatsapp } from './delivery';
 import { supabase } from './supabaseClient';
 
 export interface CategoryRow {
@@ -56,6 +58,10 @@ export interface WilayaRow {
   id: string;
   name: string;
   sort_order?: number | null;
+  open_time?: string | null;
+  close_time?: string | null;
+  whatsapp_number?: string | null;
+  min_delivery_fee?: number | null;
 }
 
 export interface DeliveryZoneRow {
@@ -92,6 +98,7 @@ export interface StoreSettingsRow {
   close_time: string;
   mode: string;
   reason?: string | null;
+  admin_password?: string | null;
   branch_overrides?: Record<string, BranchStatusOverride> | null;
 }
 
@@ -219,10 +226,28 @@ export function menuItemModelToRow(item: MenuItem, sortOrder = 0): MenuItemRow {
 }
 
 export function wilayaRowToModel(row: WilayaRow): Wilaya {
-  return {
+  const model: Wilaya = {
     id: row.id,
     name: row.name,
   };
+  if (typeof row.open_time === 'string') {
+    model.openTime = row.open_time.trim();
+  }
+  if (typeof row.close_time === 'string') {
+    model.closeTime = row.close_time.trim();
+  }
+  if (typeof row.whatsapp_number === 'string') {
+    model.whatsappNumber = normalizeWilayaWhatsapp(row.whatsapp_number);
+  }
+  if (
+    row.min_delivery_fee !== undefined &&
+    row.min_delivery_fee !== null &&
+    Number.isFinite(Number(row.min_delivery_fee)) &&
+    Number(row.min_delivery_fee) >= 0
+  ) {
+    model.minDeliveryFee = Math.round(Number(row.min_delivery_fee));
+  }
+  return model;
 }
 
 export function wilayaModelToRow(wilaya: Wilaya, sortOrder = 0): WilayaRow {
@@ -230,6 +255,15 @@ export function wilayaModelToRow(wilaya: Wilaya, sortOrder = 0): WilayaRow {
     id: wilaya.id,
     name: wilaya.name,
     sort_order: sortOrder,
+    open_time: typeof wilaya.openTime === 'string' ? wilaya.openTime.trim() : '',
+    close_time: typeof wilaya.closeTime === 'string' ? wilaya.closeTime.trim() : '',
+    whatsapp_number: normalizeWilayaWhatsapp(wilaya.whatsappNumber),
+    min_delivery_fee:
+      typeof wilaya.minDeliveryFee === 'number' &&
+      Number.isFinite(wilaya.minDeliveryFee) &&
+      wilaya.minDeliveryFee >= 0
+        ? Math.round(wilaya.minDeliveryFee)
+        : null,
   };
 }
 
@@ -349,13 +383,17 @@ export function storeSettingsRowToModel(
     reason: row.reason ?? '',
     whatsappNumber: row.whatsapp_number,
     deliveryFee: row.delivery_fee,
+    adminPassword:
+      typeof row.admin_password === 'string' && row.admin_password.trim()
+        ? row.admin_password.trim()
+        : undefined,
     branchOverrides: baseOverrides,
   });
 }
 
 export function storeSettingsModelToRow(settings: StoreSettings): StoreSettingsRow {
   const safe = normalizeStoreSettings(settings);
-  return {
+  const row: StoreSettingsRow = {
     id: 'default',
     whatsapp_number: getStoreWhatsappNumber(safe),
     delivery_fee: getStoreDeliveryFee(safe),
@@ -365,6 +403,10 @@ export function storeSettingsModelToRow(settings: StoreSettings): StoreSettingsR
     reason: safe.reason ?? '',
     branch_overrides: safe.branchOverrides ?? {},
   };
+  if (safe.adminPassword && safe.adminPassword.trim()) {
+    row.admin_password = safe.adminPassword.trim();
+  }
+  return row;
 }
 
 export function orderRowToModel(row: OrderRow): OrderRecord {
@@ -457,6 +499,22 @@ export interface SupabaseHydrationPayload {
   commentRows: ItemCommentRow[] | null;
 }
 
+function withTimeout<T>(promise: Promise<T>, ms = 8000): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('supabase_timeout')), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
 export async function fetchAllSupabaseData(): Promise<SupabaseHydrationPayload> {
   const empty: SupabaseHydrationPayload = {
     categories: null,
@@ -481,21 +539,24 @@ export async function fetchAllSupabaseData(): Promise<SupabaseHydrationPayload> 
       ordersRes,
       likesRes,
       commentsRes,
-    ] = await Promise.all([
-      supabase.from('menu_categories').select('*').order('sort_order', { ascending: true }),
-      supabase
-        .from('menu_items')
-        .select('*')
-        .order('sort_order', { ascending: true })
-        .order('id', { ascending: true }),
-      supabase.from('wilayas').select('*').order('sort_order', { ascending: true }),
-      supabase.from('delivery_zones').select('*').order('sort_order', { ascending: true }),
-      supabase.from('branches').select('*').order('created_at', { ascending: true }),
-      supabase.from('store_settings').select('*').eq('id', 'default').maybeSingle(),
-      supabase.from('orders').select('*').order('created_at', { ascending: false }),
-      supabase.from('item_likes').select('*'),
-      supabase.from('item_comments').select('*'),
-    ]);
+    ] = await withTimeout(
+      Promise.all([
+        supabase.from('menu_categories').select('*').order('sort_order', { ascending: true }),
+        supabase
+          .from('menu_items')
+          .select('*')
+          .order('sort_order', { ascending: true })
+          .order('id', { ascending: true }),
+        supabase.from('wilayas').select('*').order('sort_order', { ascending: true }),
+        supabase.from('delivery_zones').select('*').order('sort_order', { ascending: true }),
+        supabase.from('branches').select('*').order('created_at', { ascending: true }),
+        supabase.from('store_settings').select('*').eq('id', 'default').maybeSingle(),
+        supabase.from('orders').select('*').order('created_at', { ascending: false }),
+        supabase.from('item_likes').select('*'),
+        supabase.from('item_comments').select('*'),
+      ]),
+      9000
+    );
 
     if (!catRes.error && Array.isArray(catRes.data) && catRes.data.length > 0) {
       empty.categories = (catRes.data as CategoryRow[]).map(categoryRowToModel);
@@ -530,10 +591,81 @@ export async function fetchAllSupabaseData(): Promise<SupabaseHydrationPayload> 
       empty.commentRows = commentsRes.data as ItemCommentRow[];
     }
   } catch {
-    // Graceful fallback to local state when tables are not yet provisioned or network is offline
+    // Graceful fallback to local/default state when tables are not yet provisioned, slow, or offline
   }
 
   return empty;
+}
+
+/**
+ * Protects the storefront menu when Supabase `menu_items` is empty or only
+ * partially seeded (e.g. 1 test row while 30 categories exist). Preserves any
+ * saved remote edits/custom items on top of the default catalog until the full
+ * menu is actually populated in the database.
+ */
+export function reconcileMenuWithDefaults(
+  remoteMenu: MenuItem[] | null,
+  defaultMenu: MenuItem[],
+  categoriesCount: number
+): MenuItem[] {
+  if (!remoteMenu || remoteMenu.length === 0) {
+    return defaultMenu;
+  }
+  const looksPartiallySeeded =
+    remoteMenu.length < 5 && categoriesCount >= 10 && defaultMenu.length >= 20;
+  if (!looksPartiallySeeded) {
+    return remoteMenu;
+  }
+
+  const remoteById = new Map<number, MenuItem>();
+  for (const item of remoteMenu) {
+    remoteById.set(item.id, item);
+  }
+  const merged = defaultMenu.map((item) => remoteById.get(item.id) ?? item);
+  const defaultIds = new Set(defaultMenu.map((m) => m.id));
+  const extraCustom = remoteMenu.filter((item) => !defaultIds.has(item.id));
+  return [...extraCustom, ...merged];
+}
+
+export async function fetchAdminPasswordRemote(fallback = DEFAULT_ADMIN_PASSWORD): Promise<string> {
+  try {
+    const { data, error } = await withTimeout(
+      Promise.resolve(
+        supabase.from('store_settings').select('admin_password').eq('id', 'default').maybeSingle()
+      ),
+      6000
+    );
+    if (!error && data && typeof data.admin_password === 'string' && data.admin_password.trim()) {
+      return data.admin_password.trim();
+    }
+  } catch {
+    // Fallback below
+  }
+  return fallback;
+}
+
+export async function updateAdminPasswordRemote(
+  newPassword: string
+): Promise<{ ok: boolean; error?: string }> {
+  const cleaned = newPassword.trim();
+  if (!cleaned) {
+    return { ok: false, error: 'كلمة السر الجديدة لا يمكن أن تكون فارغة' };
+  }
+  try {
+    const { error } = await supabase
+      .from('store_settings')
+      .update({ admin_password: cleaned })
+      .eq('id', 'default');
+    if (error) {
+      return { ok: false, error: error.message || 'تعذر حفظ كلمة السر في Supabase' };
+    }
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'تعذر الاتصال بـ Supabase',
+    };
+  }
 }
 
 export async function upsertMenuItem(item: MenuItem, sortOrder = 0): Promise<boolean> {
@@ -579,9 +711,19 @@ export async function deleteCategoryRemote(id: CategoryId): Promise<boolean> {
 
 export async function upsertWilayaRemote(wilaya: Wilaya, sortOrder = 0): Promise<boolean> {
   try {
+    const row = wilayaModelToRow(wilaya, sortOrder);
     const { error } = await supabase
       .from('wilayas')
-      .upsert(wilayaModelToRow(wilaya, sortOrder), { onConflict: 'id' });
+      .upsert(row, { onConflict: 'id' });
+    if (
+      error &&
+      /open_time|close_time|whatsapp_number|min_delivery_fee/i.test(error.message || '')
+    ) {
+      const retry = await supabase
+        .from('wilayas')
+        .upsert({ id: row.id, name: row.name, sort_order: row.sort_order }, { onConflict: 'id' });
+      return !retry.error;
+    }
     return !error;
   } catch {
     return false;

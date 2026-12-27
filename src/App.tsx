@@ -51,9 +51,13 @@ import {
 } from './utils/store';
 import {
   cloneZonesForNewBranch,
+  getBranchesForWilaya,
   normalizeBranchesWithWilaya,
   normalizeDeliveryZonesList,
   normalizeWilayasList,
+  resolveWilayaHours,
+  resolveWilayaMinDeliveryFee,
+  resolveWilayaWhatsapp,
   slugifyDeliveryId,
 } from './utils/delivery';
 import {
@@ -67,6 +71,7 @@ import {
   insertOrderRemote,
   mergeRemoteCommentsWithLocal,
   mergeRemoteLikesWithLocal,
+  reconcileMenuWithDefaults,
   seedDefaultsToSupabase,
   subscribeToSupabaseChanges,
   upsertBranchRemote,
@@ -202,7 +207,10 @@ export default function App() {
       const payload = await fetchAllSupabaseData();
       if (!active) return;
       if (payload.categories) setCategories(payload.categories);
-      if (payload.menu) setMenu(payload.menu);
+      if (payload.menu) {
+        const catsCount = payload.categories?.length ?? categories.length;
+        setMenu(reconcileMenuWithDefaults(payload.menu, DEFAULT_MENU, catsCount));
+      }
       if (payload.wilayas) setWilayas(normalizeWilayasList(payload.wilayas, DEFAULT_WILAYAS));
       if (payload.deliveryZones) {
         setDeliveryZones(normalizeDeliveryZonesList(payload.deliveryZones, DEFAULT_DELIVERY_ZONES));
@@ -229,13 +237,28 @@ export default function App() {
     };
   }, []);
 
+  const activeWilaya = useMemo(
+    () => wilayas.find((w) => w.id === selectedWilayaId) ?? wilayas[0] ?? null,
+    [wilayas, selectedWilayaId]
+  );
+  const effectiveWilayaId = activeWilaya?.id ?? selectedWilayaId;
+  const activeWilayaName = activeWilaya?.name ?? 'عنابة';
+  const activeWilayaBranches = useMemo(
+    () => getBranchesForWilaya(branches, effectiveWilayaId),
+    [branches, effectiveWilayaId]
+  );
   const branchStatuses = useMemo(
-    () => evaluateAllBranchStatuses(storeSettings, branches),
-    [storeSettings, branches]
+    () => evaluateAllBranchStatuses(storeSettings, branches, undefined, wilayas),
+    [storeSettings, branches, wilayas]
   );
   const storeStatus = useMemo(
-    () => summarizeOverallStoreStatus(storeSettings, branches, branchStatuses),
-    [storeSettings, branches, branchStatuses]
+    () =>
+      summarizeOverallStoreStatus(
+        storeSettings,
+        activeWilayaBranches.length > 0 ? activeWilayaBranches : branches,
+        branchStatuses
+      ),
+    [storeSettings, activeWilayaBranches, branches, branchStatuses]
   );
   const activeBranch = useMemo(
     () => (selectedBranchId ? branches.find((b) => b.id === selectedBranchId) ?? null : null),
@@ -245,6 +268,19 @@ export default function App() {
   const effectiveMenuStatus = activeBranchStatus ?? storeStatus;
   const liveWhatsappNumber = useMemo(() => getStoreWhatsappNumber(storeSettings), [storeSettings]);
   const liveDeliveryFee = useMemo(() => getStoreDeliveryFee(storeSettings), [storeSettings]);
+  const activeWilayaWhatsapp = useMemo(
+    () => resolveWilayaWhatsapp(activeWilaya, liveWhatsappNumber),
+    [activeWilaya, liveWhatsappNumber]
+  );
+  const activeWilayaMinDeliveryFee = useMemo(
+    () => resolveWilayaMinDeliveryFee(activeWilaya, liveDeliveryFee),
+    [activeWilaya, liveDeliveryFee]
+  );
+  const activeWilayaHours = useMemo(
+    () => resolveWilayaHours(activeWilaya, storeSettings.openTime, storeSettings.closeTime),
+    [activeWilaya, storeSettings.openTime, storeSettings.closeTime]
+  );
+  const activeWilayaHoursLabel = `${activeWilayaHours.openTime} إلى ${activeWilayaHours.closeTime}`;
   const effectiveCart = useMemo(
     () => mergeCartWithBatches(cart, randomBatches),
     [cart, randomBatches]
@@ -371,8 +407,20 @@ export default function App() {
   function handleUpdateStoreSettings(next: StoreSettings) {
     const normalized = normalizeStoreSettings(next);
     setStoreSettings(normalized);
-    void upsertStoreSettingsRemote(normalized, branches);
-    notify('تم تحديث الإعدادات وأوقات العمل وحالة المحلات وحفظها في السحابة');
+    void upsertStoreSettingsRemote(normalized, branches).then((ok) => {
+      if (ok) {
+        notify('تم تحديث الإعدادات وأوقات العمل وحالة المحلات وحفظها في السحابة');
+      } else {
+        notify('حُفظ محلياً لكن تعذّر الحفظ في Supabase — تحقق من الاتصال');
+      }
+    });
+  }
+
+  function handleAdminPasswordChange(newPassword: string) {
+    setStoreSettings((prev) => ({
+      ...prev,
+      adminPassword: newPassword,
+    }));
   }
 
   function handleOpenCart() {
@@ -464,24 +512,28 @@ export default function App() {
 
   function handleAddAdminItem(itemData: Omit<MenuItem, 'id'>) {
     const newItem: MenuItem = { ...itemData, id: Date.now() };
-    setMenu((prev) => {
-      const next = [newItem, ...prev];
-      void upsertMenuItem(newItem, 0);
-      return next;
+    setMenu((prev) => [newItem, ...prev]);
+    void upsertMenuItem(newItem, 0).then((ok) => {
+      if (ok) {
+        notify('تمت إضافة الصنف إلى القائمة وحفظه في السحابة');
+      } else {
+        notify('أضيف محلياً لكن تعذّر الحفظ في Supabase — تحقق من الاتصال');
+      }
     });
-    notify('تمت إضافة الصنف إلى القائمة وحفظه في السحابة');
   }
 
   function handleUpdateItem(id: number, patch: Partial<Omit<MenuItem, 'id'>>) {
-    setMenu((prev) =>
-      prev.map((m, idx) => {
-        if (m.id !== id) return m;
-        const updated = { ...m, ...patch };
-        void upsertMenuItem(updated, idx);
-        return updated;
-      })
-    );
-    notify('تم تحديث بيانات الصنف بنجاح');
+    const targetIdx = menu.findIndex((m) => m.id === id);
+    if (targetIdx < 0) return;
+    const updatedItem: MenuItem = { ...menu[targetIdx], ...patch };
+    setMenu((prev) => prev.map((m) => (m.id === id ? updatedItem : m)));
+    void upsertMenuItem(updatedItem, targetIdx).then((ok) => {
+      if (ok) {
+        notify('تم تحديث بيانات الصنف وحفظها في Supabase');
+      } else {
+        notify('تم التحديث محلياً لكن تعذّر الحفظ في Supabase');
+      }
+    });
   }
 
   function handleDeleteItem(id: number) {
@@ -586,16 +638,35 @@ export default function App() {
   function handleAddWilaya(name: string) {
     const cleaned = name.trim();
     if (!cleaned) return;
+    // Newly added wilayas intentionally leave whatsappNumber, openTime, closeTime, minDeliveryFee blank until owner fills them
     const newWilaya: Wilaya = {
       id: slugifyDeliveryId('wilaya', cleaned),
       name: cleaned,
+      whatsappNumber: '',
+      openTime: '',
+      closeTime: '',
     };
-    setWilayas((prev) => {
-      const next = [...prev, newWilaya];
-      void upsertWilayaRemote(newWilaya, next.length - 1);
-      return next;
+    const nextSort = wilayas.length;
+    setWilayas((prev) => [...prev, newWilaya]);
+    void upsertWilayaRemote(newWilaya, nextSort).then((ok) => {
+      if (ok) {
+        notify(`تمت إضافة ولاية "${cleaned}" وحفظها في Supabase`);
+      } else {
+        notify(`أضيفت ولاية "${cleaned}" محلياً لكن تعذّر الحفظ في Supabase`);
+      }
     });
-    notify(`تمت إضافة ولاية "${cleaned}" بنجاح`);
+  }
+
+  function handleUpdateWilaya(id: string, patch: Partial<Omit<Wilaya, 'id'>>) {
+    const targetIdx = wilayas.findIndex((w) => w.id === id);
+    if (targetIdx < 0) return;
+    const updatedWilaya: Wilaya = { ...wilayas[targetIdx], ...patch };
+    setWilayas((prev) => prev.map((w) => (w.id === id ? updatedWilaya : w)));
+    void upsertWilayaRemote(updatedWilaya, targetIdx).then((ok) => {
+      if (!ok) {
+        notify('تعذّر حفظ بيانات الولاية في Supabase — تحقق من الاتصال');
+      }
+    });
   }
 
   function handleDeleteWilaya(id: string) {
@@ -820,10 +891,13 @@ export default function App() {
         branchStatuses={branchStatuses}
         selectedBranchId={selectedBranchId}
         selectedBranchStatus={activeBranchStatus}
-        whatsappNumber={liveWhatsappNumber}
-        deliveryFee={liveDeliveryFee}
+        wilayaName={activeWilayaName}
+        whatsappNumber={activeWilayaWhatsapp.number}
+        whatsappIsFallback={activeWilayaWhatsapp.isFallback}
+        deliveryFee={activeWilayaMinDeliveryFee}
+        hoursLabel={activeWilayaHoursLabel}
         offers={offersList}
-        branches={branches}
+        branches={activeWilayaBranches}
         onAddOffer={handleAddToCart}
         onViewBranchMap={(branch) => setViewingBranch(branch)}
       />
@@ -868,9 +942,10 @@ export default function App() {
       </div>
 
       <Footer
-        branches={branches}
+        branches={activeWilayaBranches}
         branchStatuses={branchStatuses}
-        whatsappNumber={liveWhatsappNumber}
+        wilayaName={activeWilayaName}
+        whatsappNumber={activeWilayaWhatsapp.number}
         onViewBranchMap={(branch) => setViewingBranch(branch)}
       />
 
@@ -939,12 +1014,14 @@ export default function App() {
         onUpdateBranch={handleUpdateBranch}
         onDeleteBranch={handleDeleteBranch}
         onAddWilaya={handleAddWilaya}
+        onUpdateWilaya={handleUpdateWilaya}
         onDeleteWilaya={handleDeleteWilaya}
         onAddZone={handleAddZone}
         onUpdateZone={handleUpdateZone}
         onDeleteZone={handleDeleteZone}
         onCloneWilayaZones={handleCloneWilayaZones}
         onUpdateStoreSettings={handleUpdateStoreSettings}
+        onAdminPasswordChange={handleAdminPasswordChange}
         onOpenItemComments={(item) => setActiveCommentItemId(item.id)}
         onToggleCommentOwnerHeart={handleToggleCommentOwnerHeart}
         onClearOrders={handleClearOrders}

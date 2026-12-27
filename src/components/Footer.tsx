@@ -13,6 +13,7 @@ import { AskimLogo } from './AskimLogo';
 interface FooterProps {
   branches: BranchInfo[];
   branchStatuses?: Record<string, EvaluatedBranchStatus>;
+  wilayaName?: string;
   whatsappNumber?: string;
   onViewBranchMap: (branch: BranchInfo) => void;
 }
@@ -20,6 +21,7 @@ interface FooterProps {
 export function Footer({
   branches,
   branchStatuses,
+  wilayaName = 'عنابة',
   whatsappNumber = WHATSAPP_NUMBER,
   onViewBranchMap,
 }: FooterProps) {
@@ -31,14 +33,19 @@ export function Footer({
         <div className="space-y-4">
           <AskimLogo size="lg" showArabic />
           <p className="text-sm text-neutral-400 leading-relaxed max-w-sm">
-            التوصيل متوفر إلى {DELIVERY_AREAS}
+            {wilayaName === 'عنابة'
+              ? `التوصيل متوفر إلى ${DELIVERY_AREAS}`
+              : `التوصيل متوفر في ولاية ${wilayaName} حسب الفروع والمناطق المضافة.`}
           </p>
         </div>
 
         {/* Branches preserved & extensible */}
         <div className="space-y-3">
-          <h3 className="text-sm font-black text-[#f7e300]">الفروع والاتصال</h3>
+          <h3 className="text-sm font-black text-[#f7e300]">فروع ولاية {wilayaName}</h3>
           <ul className="space-y-2.5 text-sm">
+            {branches.length === 0 && (
+              <li className="text-xs text-neutral-400">لا توجد فروع مضافة لهذه الولاية حالياً.</li>
+            )}
             {branches.map((branch) => {
               const phones = getBranchPhones(branch);
               const status = branchStatuses?.[branch.id];
@@ -131,7 +138,7 @@ export function Footer({
       </div>
 
       <div className="border-t border-white/10 py-4 text-center text-xs text-neutral-500">
-        جميع الحقوق محفوظة © {new Date().getFullYear()} أشكيم فود (Askim Food) — عنابة
+        جميع الحقوق محفوظة © {new Date().getFullYear()} أشكيم فود (Askim Food) — {wilayaName}
       </div>
     </footer>
   );

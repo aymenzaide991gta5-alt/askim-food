@@ -13,8 +13,11 @@ interface HeroProps {
   branchStatuses: Record<string, EvaluatedBranchStatus>;
   selectedBranchId?: string | null;
   selectedBranchStatus?: EvaluatedBranchStatus | null;
+  wilayaName?: string;
   whatsappNumber?: string;
+  whatsappIsFallback?: boolean;
   deliveryFee?: number;
+  hoursLabel?: string;
   offers: MenuItem[];
   branches: BranchInfo[];
   onAddOffer: (offerId: number) => void;
@@ -44,8 +47,11 @@ export function Hero({
   branchStatuses,
   selectedBranchId = null,
   selectedBranchStatus = null,
+  wilayaName = 'عنابة',
   whatsappNumber = WHATSAPP_NUMBER,
+  whatsappIsFallback = false,
   deliveryFee = DELIVERY_MIN_FEE,
+  hoursLabel,
   offers,
   branches,
   onAddOffer,
@@ -112,7 +118,7 @@ export function Hero({
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-16 md:py-24 grid lg:grid-cols-12 gap-10 items-center">
           <div className="lg:col-span-7 space-y-6">
             <p className="text-sm font-bold tracking-wide">
-              <span className="text-[#f7e300]">أشكيم فود عنابة</span> ·{' '}
+              <span className="text-[#f7e300]">أشكيم فود {wilayaName}</span> ·{' '}
               <span
                 data-testid="hero-store-status"
                 className={storeStatus.isOpen ? 'text-emerald-400' : 'text-red-400'}
@@ -271,13 +277,13 @@ export function Hero({
 
       {/* Full-width 4-column branch & service strip directly below hero */}
       <div id="branches" className="border-y border-white/10 bg-[#141414]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-white/10">
-          <div className="py-5 sm:px-4 flex items-start gap-3">
+        <div className="w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-white/10">
+          <div className="bg-[#141414] py-5 px-4 sm:px-6 lg:px-7 flex items-start gap-3">
             <Clock className="h-5 w-5 text-[#f7e300] shrink-0 mt-0.5" aria-hidden="true" />
             <div>
               <p className="text-sm font-bold text-white">أوقات العمل يومياً</p>
               <p className="text-sm text-neutral-400 tabular-nums mt-0.5">
-                {storeStatus.hoursLabel} ·{' '}
+                {hoursLabel || storeStatus.hoursLabel} ·{' '}
                 <span className={storeStatus.isOpen ? 'text-emerald-400 font-bold' : 'text-red-400 font-bold'}>
                   {storeStatus.label}
                 </span>
@@ -290,20 +296,47 @@ export function Hero({
             </div>
           </div>
 
-          <div className="py-5 sm:px-4 flex items-start gap-3">
+          <div className="bg-[#141414] py-5 px-4 sm:px-6 lg:px-7 flex items-start gap-3">
             <Truck className="h-5 w-5 text-[#f7e300] shrink-0 mt-0.5" aria-hidden="true" />
             <div>
-              <p className="text-sm font-bold text-white">التوصيل في عنابة</p>
+              <p className="text-sm font-bold text-white" data-testid="hero-delivery-title">
+                التوصيل في {wilayaName}
+              </p>
               <p data-testid="hero-delivery-fee" className="text-sm text-neutral-400 tabular-nums mt-0.5">
-                ابتداءً من {deliveryFee} دج للطلب
+                التوصيل في {wilayaName} ابتداءً من {deliveryFee} دج
               </p>
             </div>
           </div>
 
-          <div className="py-5 sm:px-4 flex items-start gap-3">
+          <div className="bg-[#141414] py-5 px-4 sm:px-6 lg:px-7 flex items-start gap-3">
+            <MessageCircle className="h-5 w-5 text-[#f7e300] shrink-0 mt-0.5" aria-hidden="true" />
+            <div>
+              <p className="text-sm font-bold text-white">واتساب {wilayaName}</p>
+              <a
+                dir="ltr"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="hero-whatsapp-link"
+                href={`https://wa.me/${whatsappNumber}`}
+                className="font-latin text-base font-bold text-[#f7e300] hover:underline tabular-nums mt-0.5 inline-block"
+              >
+                {formatWhatsappDisplay(whatsappNumber)}
+              </a>
+              {whatsappIsFallback && (
+                <p className="text-[11px] text-amber-300 mt-0.5">
+                  لا يوجد رقم خاص بهذه الولاية — يُستخدم الرقم الافتراضي.
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="bg-[#141414] py-5 px-4 sm:px-6 lg:px-7 flex items-start gap-3">
             <MapPin className="h-5 w-5 text-[#f7e300] shrink-0 mt-0.5" aria-hidden="true" />
             <div className="space-y-1.5 min-w-0 flex-1">
-              <p className="text-sm font-bold text-white">الفروع وأرقام الهاتف</p>
+              <p className="text-sm font-bold text-white">فروع ولاية {wilayaName}</p>
+              {branches.length === 0 && (
+                <p className="text-xs text-neutral-400">لا توجد فروع مضافة لهذه الولاية حالياً.</p>
+              )}
               {branches.map((branch) => {
                 const phones = getBranchPhones(branch);
                 const branchStatus = branchStatuses[branch.id];
@@ -354,23 +387,6 @@ export function Hero({
                   </div>
                 );
               })}
-            </div>
-          </div>
-
-          <div className="py-5 sm:px-4 flex items-start gap-3">
-            <MessageCircle className="h-5 w-5 text-[#f7e300] shrink-0 mt-0.5" aria-hidden="true" />
-            <div>
-              <p className="text-sm font-bold text-white">واتساب الطلبات</p>
-              <a
-                dir="ltr"
-                target="_blank"
-                rel="noopener noreferrer"
-                data-testid="hero-whatsapp-link"
-                href={`https://wa.me/${whatsappNumber}`}
-                className="font-latin text-base font-bold text-[#f7e300] hover:underline tabular-nums mt-0.5 inline-block"
-              >
-                {formatWhatsappDisplay(whatsappNumber)}
-              </a>
             </div>
           </div>
         </div>

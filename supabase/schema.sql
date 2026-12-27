@@ -36,8 +36,16 @@ CREATE TABLE IF NOT EXISTS public.wilayas (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   sort_order INTEGER NOT NULL DEFAULT 0,
+  whatsapp_number TEXT NOT NULL DEFAULT '',
+  open_time TEXT NOT NULL DEFAULT '',
+  close_time TEXT NOT NULL DEFAULT '',
+  min_delivery_fee INTEGER,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE public.wilayas ADD COLUMN IF NOT EXISTS whatsapp_number TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.wilayas ADD COLUMN IF NOT EXISTS open_time TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.wilayas ADD COLUMN IF NOT EXISTS close_time TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.wilayas ADD COLUMN IF NOT EXISTS min_delivery_fee INTEGER;
 
 -- 4. Branches Table (new branches added in Admin auto-sync here with Wilaya, Google Maps & hours)
 CREATE TABLE IF NOT EXISTS public.branches (
@@ -69,7 +77,7 @@ CREATE TABLE IF NOT EXISTS public.delivery_zones (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- 6. Store Settings Table (main WhatsApp, delivery fee, global hours & branch overrides)
+-- 6. Store Settings Table (main WhatsApp, delivery fee, global hours, admin password & branch overrides)
 CREATE TABLE IF NOT EXISTS public.store_settings (
   id TEXT PRIMARY KEY DEFAULT 'default',
   whatsapp_number TEXT NOT NULL DEFAULT '213557005094',
@@ -78,9 +86,11 @@ CREATE TABLE IF NOT EXISTS public.store_settings (
   close_time TEXT NOT NULL DEFAULT '22:00',
   mode TEXT NOT NULL DEFAULT 'auto',
   reason TEXT NOT NULL DEFAULT '',
+  admin_password TEXT NOT NULL DEFAULT 'askim2026',
   branch_overrides JSONB NOT NULL DEFAULT '{}'::jsonb,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS admin_password TEXT NOT NULL DEFAULT 'askim2026';
 
 -- 7. Orders & Revenue Table (auto-logged when customers submit WhatsApp orders)
 CREATE TABLE IF NOT EXISTS public.orders (
@@ -183,7 +193,7 @@ END
 $$;
 
 -- 12. Seed Store Settings
-INSERT INTO public.store_settings (id, whatsapp_number, delivery_fee, open_time, close_time, mode, reason, branch_overrides)
+INSERT INTO public.store_settings (id, whatsapp_number, delivery_fee, open_time, close_time, mode, reason, admin_password, branch_overrides)
 VALUES (
   'default',
   '213557005094',
@@ -192,13 +202,14 @@ VALUES (
   '22:00',
   'auto',
   '',
+  'askim2026',
   '{}'::jsonb
 )
 ON CONFLICT (id) DO NOTHING;
 
 -- 13. Seed Wilayas
-INSERT INTO public.wilayas (id, name, sort_order)
-VALUES ('annaba', 'عنابة', 0)
+INSERT INTO public.wilayas (id, name, sort_order, whatsapp_number, open_time, close_time, min_delivery_fee)
+VALUES ('annaba', 'عنابة', 0, '213557005094', '11:00', '22:00', 100)
 ON CONFLICT (id) DO NOTHING;
 
 -- 14. Seed Branches

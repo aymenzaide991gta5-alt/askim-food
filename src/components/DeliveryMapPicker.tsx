@@ -7,7 +7,17 @@ import {
   Pin,
   useMap,
 } from '@vis.gl/react-google-maps';
-import { ExternalLink, Link2, LocateFixed, MapPin, Minus, Plus, X } from 'lucide-react';
+import {
+  ExternalLink,
+  Link2,
+  Loader2,
+  LocateFixed,
+  MapPin,
+  Minus,
+  Plus,
+  Search,
+  X,
+} from 'lucide-react';
 import { CustomerLocation } from '../types/menu';
 import {
   ANNABA_AREAS,
@@ -16,6 +26,7 @@ import {
   pixelClickOnMapToLatLng,
   requestCurrentPosition,
 } from '../utils/geolocation';
+import { useAlgeriaPlaceSearch } from '../utils/useAlgeriaPlaceSearch';
 
 const DEFAULT_CENTER: CustomerLocation = { lat: 36.842, lng: 7.721 };
 const MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
@@ -23,22 +34,162 @@ const MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefi
 interface DeliveryMapPickerProps {
   value: CustomerLocation | null;
   onChange: (loc: CustomerLocation | null) => void;
+  wilayaName?: string;
+  onPlaceAddress?: (address: string) => void;
   label?: string;
   locateLabel?: string;
   helperText?: string;
   defaultExpanded?: boolean;
 }
 
-function MapCameraSync({ center, zoom }: { center: CustomerLocation; zoom: number }) {
+/**
+ * Only moves the map camera when `moveNonce` explicitly increments (GPS fix,
+ * search selection, quick area chip, pasted link). Never fights manual pan/zoom
+ * or pin drags.
+ */
+function MapCameraSync({
+  center,
+  zoom,
+  moveNonce,
+}: {
+  center: CustomerLocation;
+  zoom: number;
+  moveNonce: number;
+}) {
   const map = useMap();
+  const lastNonceRef = useRef<number>(0);
   const lat = center.lat;
   const lng = center.lng;
+
   useEffect(() => {
-    if (!map) return;
+    if (!map || moveNonce === 0 || moveNonce === lastNonceRef.current) return;
+    lastNonceRef.current = moveNonce;
     map.panTo({ lat, lng });
     map.setZoom(zoom);
-  }, [map, lat, lng, zoom]);
+  }, [map, lat, lng, zoom, moveNonce]);
+
   return null;
+}
+
+interface AlgeriaPlaceSearchBoxProps {
+  biasCenter: CustomerLocation;
+  wilayaName?: string;
+  onPickPlace: (loc: CustomerLocation, address: string) => void;
+}
+
+function AlgeriaPlaceSearchBox({
+  biasCenter,
+  wilayaName,
+  onPickPlace,
+}: AlgeriaPlaceSearchBoxProps) {
+  const [query, setQuery] = useState('');
+  const [picking, setPicking] = useState(false);
+  const { suggestions, isLoading, error, retry, selectSuggestion, resetSession } =
+    useAlgeriaPlaceSearch(query, biasCenter);
+
+  async function handleChoose(suggestion: google.maps.places.AutocompleteSuggestion) {
+    setPicking(true);
+    const picked = await selectSuggestion(suggestion);
+    setPicking(false);
+    if (!picked) return;
+    setQuery('');
+    onPickPlace(picked.location, picked.formattedAddress || picked.displayName);
+  }
+
+  const placeholder = wilayaName
+    ? `ابحث عن شارع أو حي في ${wilayaName} أو أي ولاية بالجزائر...`
+    : 'ابحث عن أي عنوان أو حي أو بلدية في الجزائر...';
+
+  return (
+    <div className="relative space-y-1">
+      <div className="relative">
+        <Search
+          className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#f7e300]"
+          aria-hidden="true"
+        />
+        <input
+          type="text"
+          value={query}
+          data-testid="picker-search-input"
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && suggestions.length > 0) {
+              e.preventDefault();
+              void handleChoose(suggestions[0]);
+            } else if (e.key === 'Escape') {
+              setQuery('');
+              resetSession();
+            }
+          }}
+          placeholder={placeholder}
+          aria-label="البحث في خرائط جوجل داخل الجزائر"
+          className="w-full rounded-lg border border-white/20 bg-[#121212] py-2 pr-8 pl-8 text-xs text-white placeholder:text-neutral-400 focus:border-[#f7e300] focus:outline-none"
+        />
+        {(isLoading || picking) && (
+          <Loader2
+            className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 animate-spin text-[#f7e300]"
+            aria-hidden="true"
+          />
+        )}
+        {!isLoading && !picking && query && (
+          <button
+            type="button"
+            onClick={() => {
+              setQuery('');
+              resetSession();
+            }}
+            aria-label="مسح البحث"
+            className="absolute left-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-neutral-400 hover:text-white cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        )}
+      </div>
+
+      {error && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-2 rounded-md border border-amber-500/35 bg-amber-950/60 px-2.5 py-1.5 text-[11px] text-amber-200"
+        >
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={retry}
+            className="shrink-0 rounded border border-amber-400/50 px-2 py-0.5 font-bold text-[#f7e300] hover:bg-[#f7e300] hover:text-[#0a0a0a] cursor-pointer"
+          >
+            إعادة المحاولة
+          </button>
+        </div>
+      )}
+
+      {suggestions.length > 0 && (
+        <ul
+          role="listbox"
+          data-testid="picker-search-results"
+          className="absolute inset-x-0 top-full z-30 mt-1 max-h-48 overflow-y-auto rounded-lg border border-[#f7e300]/35 bg-[#121212] shadow-2xl divide-y divide-white/10"
+        >
+          {suggestions.map((suggestion) => {
+            const pred = suggestion.placePrediction;
+            if (!pred) return null;
+            return (
+              <li key={pred.placeId || pred.text.text}>
+                <button
+                  type="button"
+                  role="option"
+                  disabled={picking}
+                  onClick={() => void handleChoose(suggestion)}
+                  className="w-full flex items-start gap-2 px-3 py-2 text-right text-xs text-neutral-100 hover:bg-[#f7e300]/15 hover:text-[#f7e300] disabled:opacity-60 cursor-pointer"
+                >
+                  <MapPin className="h-3.5 w-3.5 text-[#f7e300] shrink-0 mt-0.5" aria-hidden="true" />
+                  <span className="leading-snug">{pred.text.text}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
 }
 
 interface OsmInteractivePickerProps {
@@ -116,7 +267,6 @@ function OsmInteractivePicker({
         onClick={handleClick}
         className="relative h-56 w-full overflow-hidden rounded-lg border border-white/15 bg-[#10151c] cursor-crosshair select-none"
       >
-        {/* Subtle coordinate grid backdrop if tiles are loading/blocked */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 opacity-25"
@@ -127,7 +277,6 @@ function OsmInteractivePicker({
           }}
         />
 
-        {/* OpenStreetMap tiles */}
         {tilesFailed < 8 &&
           tiles.map((tile) => (
             <img
@@ -144,31 +293,6 @@ function OsmInteractivePicker({
             />
           ))}
 
-        {/* Quick Annaba district markers rendered directly on map */}
-        {ANNABA_AREAS.map((area) => {
-          const areaWorld = latLngToMercatorWorld(area.location.lat, area.location.lng, zoom);
-          const dx = areaWorld.x - centerWorld.x;
-          const dy = areaWorld.y - centerWorld.y;
-          return (
-            <button
-              key={area.id}
-              type="button"
-              onClick={(ev) => {
-                ev.stopPropagation();
-                onSelect(area.location);
-              }}
-              className="absolute -translate-x-1/2 -translate-y-1/2 rounded-md border border-black/60 bg-black/75 px-1.5 py-0.5 text-[10px] font-bold text-[#f7e300] shadow-md hover:bg-[#f7e300] hover:text-black cursor-pointer whitespace-nowrap"
-              style={{
-                left: `calc(50% + ${dx}px)`,
-                top: `calc(50% + ${dy}px)`,
-              }}
-            >
-              {area.name}
-            </button>
-          );
-        })}
-
-        {/* Selected yellow pin */}
         {pinOffset && (
           <div
             aria-hidden="true"
@@ -185,7 +309,6 @@ function OsmInteractivePicker({
           </div>
         )}
 
-        {/* Zoom controls */}
         <div
           className="absolute top-2 left-2 z-20 flex flex-col gap-1"
           onClick={(e) => e.stopPropagation()}
@@ -219,9 +342,11 @@ function OsmInteractivePicker({
 export function DeliveryMapPicker({
   value,
   onChange,
+  wilayaName,
+  onPlaceAddress,
   label = 'موقعك على خرائط جوجل (اختياري)',
   locateLabel = 'تحديد موقعي',
-  helperText = 'انقر على الخريطة، أو اختر منطقتك، أو الصق رابط خرائط جوجل لتثبيت الموقع بدقة.',
+  helperText = 'ابحث عن أي عنوان أو بلدية في الجزائر، أو اضغط/اسحب الدبوس على خرائط جوجل، أو الصق رابط الموقع.',
   defaultExpanded = false,
 }: DeliveryMapPickerProps) {
   const [expanded, setExpanded] = useState(defaultExpanded);
@@ -231,13 +356,16 @@ export function DeliveryMapPicker({
   const [linkInput, setLinkInput] = useState('');
   const [linkError, setLinkError] = useState<string | null>(null);
   const [cameraCenter, setCameraCenter] = useState<CustomerLocation>(value ?? DEFAULT_CENTER);
-  const [cameraZoom, setCameraZoom] = useState<number>(value ? 15 : 12);
+  const [cameraZoom, setCameraZoom] = useState<number>(value ? 16 : 12);
+  const [cameraMoveNonce, setCameraMoveNonce] = useState<number>(0);
 
-  useEffect(() => {
-    if (value) {
-      setCameraCenter(value);
-    }
-  }, [value]);
+  const showAnnabaChips = !wilayaName || wilayaName.trim() === 'عنابة';
+
+  const moveCameraTo = useCallback((loc: CustomerLocation, zoom: number) => {
+    setCameraCenter(loc);
+    setCameraZoom(zoom);
+    setCameraMoveNonce((n) => n + 1);
+  }, []);
 
   const handleLocateMe = useCallback(async () => {
     setLocating(true);
@@ -246,8 +374,7 @@ export function DeliveryMapPicker({
 
     const result = await requestCurrentPosition({ highAccuracy: true });
     if (result.ok) {
-      setCameraCenter(result.location);
-      setCameraZoom(16);
+      moveCameraTo(result.location, 17);
       onChange(result.location);
       setExpanded(true);
       setLocating(false);
@@ -258,7 +385,7 @@ export function DeliveryMapPicker({
     setGpsError(result.message);
     setExpanded(true);
     setLocating(false);
-  }, [onChange]);
+  }, [moveCameraTo, onChange]);
 
   const handleMapClick = useCallback(
     (e: MapMouseEvent) => {
@@ -268,6 +395,7 @@ export function DeliveryMapPicker({
         lat: Number(latLng.lat.toFixed(6)),
         lng: Number(latLng.lng.toFixed(6)),
       };
+      // Do NOT force-move camera when clicking — keep user's current view/zoom steady
       onChange(next);
       setGpsError(null);
     },
@@ -286,8 +414,7 @@ export function DeliveryMapPicker({
   );
 
   function handleSelectArea(loc: CustomerLocation) {
-    setCameraCenter(loc);
-    setCameraZoom(14);
+    moveCameraTo(loc, 15);
     onChange(loc);
     setGpsError(null);
     setLinkError(null);
@@ -299,8 +426,7 @@ export function DeliveryMapPicker({
       setLinkError('الصق رابط خرائط جوجل يحتوي على الإحداثيات أو اكتب الإحداثيات مثل 36.7986, 7.7373');
       return;
     }
-    setCameraCenter(parsed);
-    setCameraZoom(16);
+    moveCameraTo(parsed, 17);
     onChange(parsed);
     setLinkInput('');
     setLinkError(null);
@@ -371,7 +497,7 @@ export function DeliveryMapPicker({
             className="text-[#f7e300] font-bold hover:underline truncate tabular-nums"
             dir="ltr"
           >
-            {value.lat.toFixed(5)}, {value.lng.toFixed(5)}
+            {value.lat.toFixed(6)}, {value.lng.toFixed(6)}
           </a>
           <button
             type="button"
@@ -387,38 +513,56 @@ export function DeliveryMapPicker({
       {expanded && (
         <div className="space-y-2.5">
           {MAPS_API_KEY ? (
-            <div className="h-56 w-full overflow-hidden rounded-lg border border-white/15">
-              <APIProvider apiKey={MAPS_API_KEY} language="ar" region="DZ">
-                <GoogleMap
-                  mapId="DEMO_MAP_ID"
-                  internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
-                  defaultCenter={cameraCenter}
-                  defaultZoom={cameraZoom}
-                  gestureHandling="greedy"
-                  disableDefaultUI={false}
-                  mapTypeControl={false}
-                  streetViewControl={false}
-                  onClick={handleMapClick}
-                  className="h-full w-full"
-                >
-                  <MapCameraSync center={cameraCenter} zoom={cameraZoom} />
-                  {value && (
-                    <AdvancedMarker
-                      position={value}
-                      draggable
-                      onDragEnd={handleMarkerDragEnd}
-                      title="موقع التوصيل"
-                    >
-                      <Pin
-                        background="#f7e300"
-                        borderColor="#0a0a0a"
-                        glyphColor="#0a0a0a"
-                      />
-                    </AdvancedMarker>
-                  )}
-                </GoogleMap>
-              </APIProvider>
-            </div>
+            <APIProvider apiKey={MAPS_API_KEY} language="ar" region="DZ">
+              <div className="space-y-2">
+                <AlgeriaPlaceSearchBox
+                  biasCenter={cameraCenter}
+                  wilayaName={wilayaName}
+                  onPickPlace={(loc, address) => {
+                    moveCameraTo(loc, 17);
+                    onChange(loc);
+                    setGpsError(null);
+                    setLinkError(null);
+                    onPlaceAddress?.(address);
+                  }}
+                />
+                <div className="h-64 w-full overflow-hidden rounded-lg border border-white/15">
+                  <GoogleMap
+                    mapId="DEMO_MAP_ID"
+                    internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
+                    defaultCenter={cameraCenter}
+                    defaultZoom={cameraZoom}
+                    gestureHandling="greedy"
+                    disableDefaultUI={false}
+                    mapTypeControl
+                    streetViewControl={false}
+                    fullscreenControl={false}
+                    onClick={handleMapClick}
+                    className="h-full w-full"
+                  >
+                    <MapCameraSync
+                      center={cameraCenter}
+                      zoom={cameraZoom}
+                      moveNonce={cameraMoveNonce}
+                    />
+                    {value && (
+                      <AdvancedMarker
+                        position={value}
+                        draggable
+                        onDragEnd={handleMarkerDragEnd}
+                        title="الموقع المحدد"
+                      >
+                        <Pin
+                          background="#f7e300"
+                          borderColor="#0a0a0a"
+                          glyphColor="#0a0a0a"
+                        />
+                      </AdvancedMarker>
+                    )}
+                  </GoogleMap>
+                </div>
+              </div>
+            </APIProvider>
           ) : (
             <OsmInteractivePicker
               center={cameraCenter}
@@ -433,35 +577,36 @@ export function DeliveryMapPicker({
             />
           )}
 
-          {/* Quick Annaba Communes */}
-          <div className="space-y-1">
-            <p className="text-[11px] font-bold text-neutral-300">
-              أو اختر المنطقة مباشرة (عنابة):
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {ANNABA_AREAS.map((area) => {
-                const isSelected =
-                  value &&
-                  Math.abs(value.lat - area.location.lat) < 0.002 &&
-                  Math.abs(value.lng - area.location.lng) < 0.002;
-                return (
-                  <button
-                    key={area.id}
-                    type="button"
-                    data-testid={`picker-area-${area.id}`}
-                    onClick={() => handleSelectArea(area.location)}
-                    className={`rounded-md border px-2 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
-                      isSelected
-                        ? 'border-[#f7e300] bg-[#f7e300] text-[#0a0a0a]'
-                        : 'border-white/15 bg-[#121212] text-neutral-300 hover:border-[#f7e300]/60 hover:text-[#f7e300]'
-                    }`}
-                  >
-                    {area.name}
-                  </button>
-                );
-              })}
+          {showAnnabaChips && (
+            <div className="space-y-1">
+              <p className="text-[11px] font-bold text-neutral-300">
+                اختيار سريع لمناطق عنابة:
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {ANNABA_AREAS.map((area) => {
+                  const isSelected =
+                    value &&
+                    Math.abs(value.lat - area.location.lat) < 0.002 &&
+                    Math.abs(value.lng - area.location.lng) < 0.002;
+                  return (
+                    <button
+                      key={area.id}
+                      type="button"
+                      data-testid={`picker-area-${area.id}`}
+                      onClick={() => handleSelectArea(area.location)}
+                      className={`rounded-md border px-2 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'border-[#f7e300] bg-[#f7e300] text-[#0a0a0a]'
+                          : 'border-white/15 bg-[#121212] text-neutral-300 hover:border-[#f7e300]/60 hover:text-[#f7e300]'
+                      }`}
+                    >
+                      {area.name}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Paste Google Maps link or coordinates */}
           <div className="space-y-1">
@@ -488,8 +633,7 @@ export function DeliveryMapPicker({
                     setLinkError(null);
                     const auto = parseLocationInput(nextVal);
                     if (auto) {
-                      setCameraCenter(auto);
-                      setCameraZoom(16);
+                      moveCameraTo(auto, 17);
                       onChange(auto);
                     }
                   }}

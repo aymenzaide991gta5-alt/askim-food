@@ -24,7 +24,13 @@ import {
 } from '../types/menu';
 import { getBranchPhones, normalizeBranchPhones } from '../utils/analytics';
 import { getBranchWilayaId } from '../utils/delivery';
-import { getItemAvailabilitySummary, isItemAvailable, isItemAvailableInBranch } from '../utils/store';
+import {
+  DEFAULT_ADMIN_PASSWORD,
+  getItemAvailabilitySummary,
+  isItemAvailable,
+  isItemAvailableInBranch,
+} from '../utils/store';
+import { fetchAdminPasswordRemote, updateAdminPasswordRemote } from '../utils/supabaseSync';
 import { AdminDeliveryTab } from './AdminDeliveryTab';
 import { AdminHoursTab } from './AdminHoursTab';
 import { AdminInfoTab } from './AdminInfoTab';
@@ -58,12 +64,14 @@ interface AdminModalProps {
   onUpdateBranch: (id: string, patch: Partial<Omit<BranchInfo, 'id'>>) => void;
   onDeleteBranch: (id: string) => void;
   onAddWilaya: (name: string) => void;
+  onUpdateWilaya: (id: string, patch: Partial<Omit<Wilaya, 'id'>>) => void;
   onDeleteWilaya: (id: string) => void;
   onAddZone: (zone: Omit<DeliveryZone, 'id'>) => void;
   onUpdateZone: (id: string, patch: Partial<Omit<DeliveryZone, 'id'>>) => void;
   onDeleteZone: (id: string) => void;
   onCloneWilayaZones: (targetBranchId: string, wilayaId: string, sourceBranchId?: string) => void;
   onUpdateStoreSettings: (next: StoreSettings) => void;
+  onAdminPasswordChange: (newPassword: string) => void;
   onOpenItemComments: (item: MenuItem) => void;
   onToggleCommentOwnerHeart: (itemId: number, commentId: string) => void;
   onClearOrders: () => void;
@@ -94,12 +102,14 @@ export function AdminModal({
   onUpdateBranch,
   onDeleteBranch,
   onAddWilaya,
+  onUpdateWilaya,
   onDeleteWilaya,
   onAddZone,
   onUpdateZone,
   onDeleteZone,
   onCloneWilayaZones,
   onUpdateStoreSettings,
+  onAdminPasswordChange,
   onOpenItemComments,
   onToggleCommentOwnerHeart,
   onClearOrders,
@@ -109,6 +119,14 @@ export function AdminModal({
   const [authenticated, setAuthenticated] = useState(false);
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [loginSuccess, setLoginSuccess] = useState<string | null>(null);
+  const [checkingLogin, setCheckingLogin] = useState(false);
+  const [showChangePassword, setShowChangePassword] = useState(false);
+  const [oldPassword, setOldPassword] = useState('');
+  const [newAdminPassword, setNewAdminPassword] = useState('');
+  const [confirmAdminPassword, setConfirmAdminPassword] = useState('');
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [changePasswordError, setChangePasswordError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<AdminTab>('items');
 
   // --- Items tab state ---
@@ -182,17 +200,78 @@ export function AdminModal({
 
   if (!open) return null;
 
-  function handleLogin(e: FormEvent) {
+  async function handleLogin(e: FormEvent) {
     e.preventDefault();
-    if (password !== 'askim.food') {
-      setLoginError('كلمة السر غير صحيحة');
-      onNotify('كلمة السر غير صحيحة');
+    setLoginError(null);
+    setLoginSuccess(null);
+    setCheckingLogin(true);
+    try {
+      const currentPass = await fetchAdminPasswordRemote(
+        storeSettings.adminPassword || DEFAULT_ADMIN_PASSWORD
+      );
+      if (password !== currentPass) {
+        setLoginError('كلمة السر غير صحيحة');
+        onNotify('كلمة السر غير صحيحة');
+        return;
+      }
+      if (currentPass !== storeSettings.adminPassword) {
+        onAdminPasswordChange(currentPass);
+      }
+      setAuthenticated(true);
+      onAuthenticatedChange?.(true);
+      setPassword('');
+      setLoginError(null);
+      setShowChangePassword(false);
+    } finally {
+      setCheckingLogin(false);
+    }
+  }
+
+  async function handleChangePassword(e: FormEvent) {
+    e.preventDefault();
+    setChangePasswordError(null);
+    setLoginSuccess(null);
+    const oldVal = oldPassword.trim();
+    const newVal = newAdminPassword.trim();
+    const confirmVal = confirmAdminPassword.trim();
+
+    if (!oldVal || !newVal || !confirmVal) {
+      setChangePasswordError('يرجى ملء جميع الخانات الثلاث');
       return;
     }
-    setAuthenticated(true);
-    onAuthenticatedChange?.(true);
-    setPassword('');
-    setLoginError(null);
+    if (newVal !== confirmVal) {
+      setChangePasswordError('كلمة السر الجديدة وتأكيدها غير متطابقتين');
+      return;
+    }
+    if (newVal.length < 4) {
+      setChangePasswordError('كلمة السر الجديدة يجب أن تتكون من 4 أحرف على الأقل');
+      return;
+    }
+
+    setSavingPassword(true);
+    try {
+      const currentRemotePass = await fetchAdminPasswordRemote(
+        storeSettings.adminPassword || DEFAULT_ADMIN_PASSWORD
+      );
+      if (oldVal !== currentRemotePass) {
+        setChangePasswordError('كلمة السر القديمة غير صحيحة');
+        return;
+      }
+      const result = await updateAdminPasswordRemote(newVal);
+      if (!result.ok) {
+        setChangePasswordError(result.error || 'تعذر حفظ كلمة السر في Supabase');
+        return;
+      }
+      onAdminPasswordChange(newVal);
+      setOldPassword('');
+      setNewAdminPassword('');
+      setConfirmAdminPassword('');
+      setShowChangePassword(false);
+      setLoginSuccess('تم تغيير كلمة السر وحفظها في Supabase بنجاح');
+      onNotify('تم تغيير كلمة السر وحفظها في Supabase');
+    } finally {
+      setSavingPassword(false);
+    }
   }
 
   function handleAddItem(e: FormEvent) {
@@ -425,38 +504,158 @@ export function AdminModal({
         </div>
 
         {!authenticated ? (
-          <form onSubmit={handleLogin} className="space-y-4">
-            <p className="text-sm text-neutral-400">
-              أدخل كلمة السر للوصول إلى تعديل الأسعار وإدارة الأقسام والوجبات والفروع.
-            </p>
-            <div>
-              <label htmlFor="admin-pass" className="block text-xs font-bold text-neutral-300 mb-1">
-                كلمة السر
-              </label>
-              <input
-                id="admin-pass"
-                type="password"
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  setLoginError(null);
-                }}
-                placeholder="أدخل كلمة السر"
-                className="w-full rounded-lg border border-white/15 bg-[#1d1d1d] px-3 py-2.5 text-sm text-white focus:border-[#f7e300] focus:outline-none"
-              />
-            </div>
-            {loginError && (
-              <p role="alert" className="text-xs font-bold text-red-400">
-                {loginError}
-              </p>
+          <div className="space-y-4">
+            {!showChangePassword ? (
+              <form onSubmit={(e) => void handleLogin(e)} className="space-y-4">
+                <p className="text-sm text-neutral-400">
+                  أدخل كلمة السر للوصول إلى تعديل الأسعار وإدارة الأقسام والوجبات والفروع.
+                </p>
+                <div>
+                  <label htmlFor="admin-pass" className="block text-xs font-bold text-neutral-300 mb-1">
+                    كلمة السر
+                  </label>
+                  <input
+                    id="admin-pass"
+                    type="password"
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      setLoginError(null);
+                    }}
+                    placeholder="أدخل كلمة السر"
+                    className="w-full rounded-lg border border-white/15 bg-[#1d1d1d] px-3 py-2.5 text-sm text-white focus:border-[#f7e300] focus:outline-none"
+                  />
+                </div>
+                {loginError && (
+                  <p role="alert" className="text-xs font-bold text-red-400">
+                    {loginError}
+                  </p>
+                )}
+                {loginSuccess && (
+                  <p role="status" className="rounded-lg border border-emerald-500/40 bg-emerald-950/50 px-3 py-2 text-xs font-bold text-emerald-300">
+                    {loginSuccess}
+                  </p>
+                )}
+                <div className="flex flex-col items-start gap-2.5">
+                  <button
+                    type="submit"
+                    disabled={checkingLogin}
+                    className="rounded-lg bg-[#f7e300] px-6 py-2.5 text-sm font-black text-[#0a0a0a] hover:bg-[#ffed29] disabled:opacity-60 cursor-pointer"
+                  >
+                    {checkingLogin ? 'جاري التحقق...' : 'دخول'}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="open-change-password-btn"
+                    onClick={() => {
+                      setShowChangePassword(true);
+                      setLoginError(null);
+                      setChangePasswordError(null);
+                      setLoginSuccess(null);
+                    }}
+                    className="rounded-lg border border-white/20 bg-[#1a1a1a] px-4 py-2 text-xs font-bold text-[#f7e300] hover:border-[#f7e300] cursor-pointer"
+                  >
+                    تغيير كلمة السر
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form
+                onSubmit={(e) => void handleChangePassword(e)}
+                data-testid="change-password-form"
+                className="space-y-4 rounded-xl border border-[#f7e300]/30 bg-[#181818] p-4"
+              >
+                <div className="space-y-1">
+                  <h3 className="text-sm font-black text-[#f7e300]">تغيير كلمة سر لوحة الإدارة</h3>
+                  <p className="text-xs text-neutral-400">
+                    يتم التحقق من كلمة السر القديمة وحفظ الجديدة مباشرة في Supabase.
+                  </p>
+                </div>
+
+                <div>
+                  <label htmlFor="admin-old-pass" className="block text-xs font-bold text-neutral-300 mb-1">
+                    كلمة السر القديمة
+                  </label>
+                  <input
+                    id="admin-old-pass"
+                    data-testid="admin-old-pass-input"
+                    type="password"
+                    value={oldPassword}
+                    onChange={(e) => {
+                      setOldPassword(e.target.value);
+                      setChangePasswordError(null);
+                    }}
+                    placeholder="أدخل كلمة السر القديمة"
+                    className="w-full rounded-lg border border-white/15 bg-[#121212] px-3 py-2.5 text-sm text-white focus:border-[#f7e300] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="admin-new-pass" className="block text-xs font-bold text-neutral-300 mb-1">
+                    كلمة السر الجديدة
+                  </label>
+                  <input
+                    id="admin-new-pass"
+                    data-testid="admin-new-pass-input"
+                    type="password"
+                    value={newAdminPassword}
+                    onChange={(e) => {
+                      setNewAdminPassword(e.target.value);
+                      setChangePasswordError(null);
+                    }}
+                    placeholder="أدخل كلمة السر الجديدة"
+                    className="w-full rounded-lg border border-white/15 bg-[#121212] px-3 py-2.5 text-sm text-white focus:border-[#f7e300] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="admin-confirm-pass" className="block text-xs font-bold text-neutral-300 mb-1">
+                    تأكيد كلمة السر الجديدة
+                  </label>
+                  <input
+                    id="admin-confirm-pass"
+                    data-testid="admin-confirm-pass-input"
+                    type="password"
+                    value={confirmAdminPassword}
+                    onChange={(e) => {
+                      setConfirmAdminPassword(e.target.value);
+                      setChangePasswordError(null);
+                    }}
+                    placeholder="أعد كتابة كلمة السر الجديدة"
+                    className="w-full rounded-lg border border-white/15 bg-[#121212] px-3 py-2.5 text-sm text-white focus:border-[#f7e300] focus:outline-none"
+                  />
+                </div>
+
+                {changePasswordError && (
+                  <p role="alert" data-testid="change-password-error" className="text-xs font-bold text-red-400">
+                    {changePasswordError}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                  <button
+                    type="submit"
+                    disabled={savingPassword}
+                    data-testid="save-new-password-btn"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#f7e300] px-5 py-2.5 text-sm font-black text-[#0a0a0a] hover:bg-[#ffed29] disabled:opacity-60 cursor-pointer"
+                  >
+                    <Save className="h-4 w-4" aria-hidden="true" />
+                    <span>{savingPassword ? 'جاري الحفظ...' : 'حفظ كلمة السر الجديدة'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowChangePassword(false);
+                      setChangePasswordError(null);
+                    }}
+                    className="rounded-lg border border-white/15 px-4 py-2.5 text-xs font-bold text-neutral-300 hover:text-white cursor-pointer"
+                  >
+                    رجوع
+                  </button>
+                </div>
+              </form>
             )}
-            <button
-              type="submit"
-              className="rounded-lg bg-[#f7e300] px-6 py-2.5 text-sm font-black text-[#0a0a0a] hover:bg-[#ffed29] cursor-pointer"
-            >
-              دخول
-            </button>
-          </form>
+          </div>
         ) : (
           <div className="space-y-5">
             {/* Utility bar */}
@@ -1275,9 +1474,14 @@ export function AdminModal({
                   <DeliveryMapPicker
                     value={branchLoc}
                     onChange={setBranchLoc}
-                    label="موقع الفرع على الخريطة (قف داخل المحل واضغط تحديد)"
+                    wilayaName={wilayas.find((w) => w.id === branchWilayaId)?.name}
+                    onPlaceAddress={(addr) =>
+                      setBranchAddress((prev) => (prev.trim() ? prev : addr))
+                    }
+                    label="موقع الفرع على خرائط جوجل (ابحث في الجزائر أو قف داخل المحل)"
                     locateLabel="حفظ موقعي الحالي"
-                    helperText="حدد نقطة وقوفك في المحل أو انقر على الخريطة لتثبيت موقع الفرع، وسيظهر للزبائن عند الضغط على أيقونة الخريطة."
+                    defaultExpanded
+                    helperText="ابحث عن عنوان الفرع في الجزائر، أو انقر/اسحب الدبوس على خرائط جوجل لتثبيت النقطة بدقة."
                   />
 
                   <button
@@ -1407,10 +1611,19 @@ export function AdminModal({
                                 onChange={(loc) =>
                                   setEditBranchDraft((d) => ({ ...d, location: loc }))
                                 }
-                                label="تحديث موقع الفرع"
+                                wilayaName={
+                                  wilayas.find((w) => w.id === editBranchDraft.wilayaId)?.name
+                                }
+                                onPlaceAddress={(addr) =>
+                                  setEditBranchDraft((d) => ({
+                                    ...d,
+                                    address: d.address.trim() ? d.address : addr,
+                                  }))
+                                }
+                                label="تحديث موقع الفرع على خرائط جوجل"
                                 locateLabel="تحديث بموقعي الآن"
                                 defaultExpanded
-                                helperText="انقر على الخريطة أو اختر منطقتك أو الصق رابط خرائط جوجل لحفظ موقع الفرع."
+                                helperText="ابحث عن عنوان الفرع في الجزائر أو انقر/اسحب الدبوس على خرائط جوجل لحفظ الموقع."
                               />
                               <div className="flex justify-end gap-2">
                                 <button
@@ -1459,8 +1672,10 @@ export function AdminModal({
             {activeTab === 'hours' && (
               <AdminHoursTab
                 settings={storeSettings}
+                wilayas={wilayas}
                 branches={branches}
-                onSave={onUpdateStoreSettings}
+                onSaveSettings={onUpdateStoreSettings}
+                onSaveWilaya={onUpdateWilaya}
               />
             )}
 

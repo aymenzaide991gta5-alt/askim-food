@@ -3,7 +3,14 @@ import { DeliveryZone, Wilaya } from '../types/menu';
 export const DEFAULT_WILAYA_ID = 'annaba';
 
 export const DEFAULT_WILAYAS: Wilaya[] = [
-  { id: 'annaba', name: 'عنابة' },
+  {
+    id: 'annaba',
+    name: 'عنابة',
+    openTime: '11:00',
+    closeTime: '22:00',
+    whatsappNumber: '213557005094',
+    minDeliveryFee: 100,
+  },
 ];
 
 export interface AnnabaZoneSeed {
