@@ -1,0 +1,992 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  DEFAULT_DELIVERY_ZONES,
+  DEFAULT_WILAYAS,
+  DEFAULT_WILAYA_ID,
+} from './data/delivery';
+import { BRANCHES, DEFAULT_MENU, MENU_CATEGORIES } from './data/menu';
+import {
+  BranchInfo,
+  CartMap,
+  CategoryGroupId,
+  CategoryId,
+  CommentsMap,
+  DeliveryZone,
+  LikesMap,
+  MenuCategory,
+  MenuItem,
+  OrderRecord,
+  RandomCartBatch,
+  StoreSettings,
+  Wilaya,
+} from './types/menu';
+import {
+  addCommentReply,
+  addItemComment,
+  deleteCommentReply,
+  deleteItemComment,
+  toggleCommentHeart,
+  toggleCommentOwnerHeart,
+  toggleItemLike,
+  toggleReplyHeart,
+  toggleReplyOwnerHeart,
+} from './utils/analytics';
+import {
+  buildCartLines,
+  getTotalItemCount,
+  safeLoadStorage,
+  safeSaveStorage,
+  toggleCategorySelection,
+} from './utils/cart';
+import {
+  DEFAULT_STORE_SETTINGS,
+  buildBranchGoogleMapsUrl,
+  evaluateAllBranchStatuses,
+  getClosedReasonText,
+  getStoreDeliveryFee,
+  getStoreWhatsappNumber,
+  isItemAvailableInBranch,
+  normalizeStoreSettings,
+  summarizeOverallStoreStatus,
+} from './utils/store';
+import {
+  cloneZonesForNewBranch,
+  normalizeBranchesWithWilaya,
+  normalizeDeliveryZonesList,
+  normalizeWilayasList,
+  slugifyDeliveryId,
+} from './utils/delivery';
+import {
+  clearOrdersRemote,
+  deleteBranchRemote,
+  deleteCategoryRemote,
+  deleteDeliveryZoneRemote,
+  deleteMenuItemRemote,
+  deleteWilayaRemote,
+  fetchAllSupabaseData,
+  insertOrderRemote,
+  mergeRemoteCommentsWithLocal,
+  mergeRemoteLikesWithLocal,
+  seedDefaultsToSupabase,
+  subscribeToSupabaseChanges,
+  upsertBranchRemote,
+  upsertCategoryRemote,
+  upsertDeliveryZoneRemote,
+  upsertDeliveryZonesBatchRemote,
+  upsertItemCommentsRemote,
+  upsertItemLikeRemote,
+  upsertMenuItem,
+  upsertStoreSettingsRemote,
+  upsertWilayaRemote,
+} from './utils/supabaseSync';
+import { Header } from './components/Header';
+import { Hero } from './components/Hero';
+import { MenuSection } from './components/MenuSection';
+import { Footer } from './components/Footer';
+import { CartDrawer } from './components/CartDrawer';
+import { AdminModal } from './components/AdminModal';
+import { BranchMapModal } from './components/BranchMapModal';
+import { ItemCommentsModal } from './components/ItemCommentsModal';
+import { RandomPickerModal } from './components/RandomPickerModal';
+import { FloatingMascot } from './components/FloatingMascot';
+import { MascotEvent } from './data/mascotReactions';
+import {
+  RandomComboResult,
+  appendRandomBatch,
+  buildRandomBatchViews,
+  mergeCartWithBatches,
+  pruneDeletedItemFromBatches,
+  removeRandomBatch,
+  removeRandomBatchItem,
+  updateRandomBatchItemQty,
+} from './utils/randomPicker';
+
+const MENU_STORAGE_KEY = 'askimMenu_v6';
+const CATEGORIES_STORAGE_KEY = 'askimCategories_v1';
+const WILAYAS_STORAGE_KEY = 'askimWilayas_v1';
+const DELIVERY_ZONES_STORAGE_KEY = 'askimDeliveryZones_v1';
+const BRANCHES_STORAGE_KEY = 'askimBranches_v2';
+const CART_STORAGE_KEY = 'askimCart_v2';
+const RANDOM_BATCHES_STORAGE_KEY = 'askimRandomBatches_v1';
+const ORDERS_STORAGE_KEY = 'askimOrders_v1';
+const LIKES_STORAGE_KEY = 'askimLikes_v1';
+const COMMENTS_STORAGE_KEY = 'askimComments_v1';
+const STORE_SETTINGS_STORAGE_KEY = 'askimStoreSettings_v1';
+
+export default function App() {
+  const [menu, setMenu] = useState<MenuItem[]>(() =>
+    safeLoadStorage<MenuItem[]>(MENU_STORAGE_KEY, DEFAULT_MENU)
+  );
+  const [categories, setCategories] = useState<MenuCategory[]>(() =>
+    safeLoadStorage<MenuCategory[]>(CATEGORIES_STORAGE_KEY, MENU_CATEGORIES)
+  );
+  const [wilayas, setWilayas] = useState<Wilaya[]>(() =>
+    normalizeWilayasList(
+      safeLoadStorage<Wilaya[]>(WILAYAS_STORAGE_KEY, DEFAULT_WILAYAS),
+      DEFAULT_WILAYAS
+    )
+  );
+  const [deliveryZones, setDeliveryZones] = useState<DeliveryZone[]>(() =>
+    normalizeDeliveryZonesList(
+      safeLoadStorage<DeliveryZone[]>(DELIVERY_ZONES_STORAGE_KEY, DEFAULT_DELIVERY_ZONES),
+      DEFAULT_DELIVERY_ZONES
+    )
+  );
+  const [branches, setBranches] = useState<BranchInfo[]>(() =>
+    normalizeBranchesWithWilaya(safeLoadStorage<BranchInfo[]>(BRANCHES_STORAGE_KEY, BRANCHES))
+  );
+  const [cart, setCart] = useState<CartMap>(() =>
+    safeLoadStorage<CartMap>(CART_STORAGE_KEY, {})
+  );
+  const [randomBatches, setRandomBatches] = useState<RandomCartBatch[]>(() =>
+    safeLoadStorage<RandomCartBatch[]>(RANDOM_BATCHES_STORAGE_KEY, [])
+  );
+  const [orders, setOrders] = useState<OrderRecord[]>(() =>
+    safeLoadStorage<OrderRecord[]>(ORDERS_STORAGE_KEY, [])
+  );
+  const [likes, setLikes] = useState<LikesMap>(() =>
+    safeLoadStorage<LikesMap>(LIKES_STORAGE_KEY, {})
+  );
+  const [comments, setComments] = useState<CommentsMap>(() =>
+    safeLoadStorage<CommentsMap>(COMMENTS_STORAGE_KEY, {})
+  );
+  const [storeSettings, setStoreSettings] = useState<StoreSettings>(() =>
+    normalizeStoreSettings(
+      safeLoadStorage<StoreSettings>(STORE_SETTINGS_STORAGE_KEY, DEFAULT_STORE_SETTINGS)
+    )
+  );
+  const [selectedGroup, setSelectedGroup] = useState<CategoryGroupId>('all');
+  const [selectedCategories, setSelectedCategories] = useState<CategoryId[]>([]);
+  const [selectedWilayaId, setSelectedWilayaId] = useState<string>(DEFAULT_WILAYA_ID);
+  const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [cartOpen, setCartOpen] = useState(false);
+  const [randomOpen, setRandomOpen] = useState(false);
+  const [mascotEvent, setMascotEvent] = useState<MascotEvent | null>(null);
+  const mascotSeqRef = useRef(0);
+  const [adminOpen, setAdminOpen] = useState(false);
+  const [adminAuthenticated, setAdminAuthenticated] = useState(false);
+  const [activeCommentItemId, setActiveCommentItemId] = useState<number | null>(null);
+  const [viewingBranch, setViewingBranch] = useState<BranchInfo | null>(null);
+  const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const onQuota = () => setGmpQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', onQuota);
+    return () => window.removeEventListener('gmp-quota-exceeded', onQuota);
+  }, []);
+
+  useEffect(() => {
+    const checkAdminHash = () => {
+      if (window.location.hash.toLowerCase() === '#admin') {
+        setAdminOpen(true);
+      }
+    };
+    checkAdminHash();
+    window.addEventListener('hashchange', checkAdminHash);
+    return () => window.removeEventListener('hashchange', checkAdminHash);
+  }, []);
+
+  function handleCloseAdmin() {
+    setAdminOpen(false);
+    if (window.location.hash.toLowerCase() === '#admin') {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+  }
+
+  useEffect(() => {
+    let active = true;
+    const syncFromCloud = async () => {
+      const payload = await fetchAllSupabaseData();
+      if (!active) return;
+      if (payload.categories) setCategories(payload.categories);
+      if (payload.menu) setMenu(payload.menu);
+      if (payload.wilayas) setWilayas(normalizeWilayasList(payload.wilayas, DEFAULT_WILAYAS));
+      if (payload.deliveryZones) {
+        setDeliveryZones(normalizeDeliveryZonesList(payload.deliveryZones, DEFAULT_DELIVERY_ZONES));
+      }
+      if (payload.branches) setBranches(normalizeBranchesWithWilaya(payload.branches));
+      if (payload.storeSettings) setStoreSettings(payload.storeSettings);
+      if (payload.orders) setOrders(payload.orders);
+      if (payload.likeRows) {
+        setLikes((prev) => mergeRemoteLikesWithLocal(prev, payload.likeRows!));
+      }
+      if (payload.commentRows) {
+        setComments((prev) => mergeRemoteCommentsWithLocal(prev, payload.commentRows!));
+      }
+    };
+
+    void syncFromCloud();
+    const unsubscribe = subscribeToSupabaseChanges(() => {
+      void syncFromCloud();
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
+
+  const branchStatuses = useMemo(
+    () => evaluateAllBranchStatuses(storeSettings, branches),
+    [storeSettings, branches]
+  );
+  const storeStatus = useMemo(
+    () => summarizeOverallStoreStatus(storeSettings, branches, branchStatuses),
+    [storeSettings, branches, branchStatuses]
+  );
+  const activeBranch = useMemo(
+    () => (selectedBranchId ? branches.find((b) => b.id === selectedBranchId) ?? null : null),
+    [branches, selectedBranchId]
+  );
+  const activeBranchStatus = activeBranch ? branchStatuses[activeBranch.id] ?? null : null;
+  const effectiveMenuStatus = activeBranchStatus ?? storeStatus;
+  const liveWhatsappNumber = useMemo(() => getStoreWhatsappNumber(storeSettings), [storeSettings]);
+  const liveDeliveryFee = useMemo(() => getStoreDeliveryFee(storeSettings), [storeSettings]);
+  const effectiveCart = useMemo(
+    () => mergeCartWithBatches(cart, randomBatches),
+    [cart, randomBatches]
+  );
+  const regularCartLines = useMemo(() => buildCartLines(menu, cart), [menu, cart]);
+  const randomBatchViews = useMemo(
+    () => buildRandomBatchViews(menu, randomBatches),
+    [menu, randomBatches]
+  );
+  const cartLines = useMemo(() => buildCartLines(menu, effectiveCart), [menu, effectiveCart]);
+  const cartCount = useMemo(() => getTotalItemCount(cartLines), [cartLines]);
+  const offersList = useMemo(() => menu.filter((m) => m.cat === 'offers'), [menu]);
+  const activeCommentItem = useMemo(
+    () => (activeCommentItemId === null ? null : menu.find((m) => m.id === activeCommentItemId) ?? null),
+    [activeCommentItemId, menu]
+  );
+
+  useEffect(() => {
+    safeSaveStorage(CART_STORAGE_KEY, cart);
+  }, [cart]);
+
+  useEffect(() => {
+    safeSaveStorage(RANDOM_BATCHES_STORAGE_KEY, randomBatches);
+  }, [randomBatches]);
+
+  useEffect(() => {
+    safeSaveStorage(MENU_STORAGE_KEY, menu);
+  }, [menu]);
+
+  useEffect(() => {
+    safeSaveStorage(CATEGORIES_STORAGE_KEY, categories);
+  }, [categories]);
+
+  useEffect(() => {
+    safeSaveStorage(WILAYAS_STORAGE_KEY, wilayas);
+  }, [wilayas]);
+
+  useEffect(() => {
+    safeSaveStorage(DELIVERY_ZONES_STORAGE_KEY, deliveryZones);
+  }, [deliveryZones]);
+
+  useEffect(() => {
+    safeSaveStorage(BRANCHES_STORAGE_KEY, branches);
+  }, [branches]);
+
+  useEffect(() => {
+    safeSaveStorage(ORDERS_STORAGE_KEY, orders);
+  }, [orders]);
+
+  useEffect(() => {
+    safeSaveStorage(LIKES_STORAGE_KEY, likes);
+  }, [likes]);
+
+  useEffect(() => {
+    safeSaveStorage(COMMENTS_STORAGE_KEY, comments);
+  }, [comments]);
+
+  useEffect(() => {
+    safeSaveStorage(STORE_SETTINGS_STORAGE_KEY, storeSettings);
+  }, [storeSettings]);
+
+  function notify(message: string) {
+    setToast(message);
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+    }
+    timerRef.current = window.setTimeout(() => {
+      setToast(null);
+      timerRef.current = null;
+    }, 2400);
+  }
+
+  function handleAddToCart(id: number) {
+    const item = menu.find((m) => m.id === id);
+    if (!effectiveMenuStatus.isOpen) {
+      mascotSeqRef.current += 1;
+      setMascotEvent({
+        type: 'unavailable_item',
+        seq: mascotSeqRef.current,
+        itemName: item?.ar ?? 'الطلب',
+        isOffer: item?.cat === 'offers',
+      });
+      notify(
+        activeBranch
+          ? `فرع ${activeBranch.name} مغلق حالياً — ${getClosedReasonText(effectiveMenuStatus)}`
+          : `المحل مغلق حالياً — ${getClosedReasonText(effectiveMenuStatus)}`
+      );
+      return;
+    }
+    if (!item) {
+      notify('هذه الوجبة غير متوفرة حالياً');
+      return;
+    }
+    if (!isItemAvailableInBranch(item, selectedBranchId)) {
+      mascotSeqRef.current += 1;
+      setMascotEvent({
+        type: 'unavailable_item',
+        seq: mascotSeqRef.current,
+        itemName: item.ar,
+        isOffer: item.cat === 'offers',
+      });
+      notify(
+        activeBranch
+          ? `الوجبة انتهت في فرع ${activeBranch.name} — عذراً لنفاذ "${item.ar}" حالياً`
+          : `الوجبة انتهت — عذراً لنفاذ "${item.ar}" حالياً`
+      );
+      return;
+    }
+    setCart((prev) => ({
+      ...prev,
+      [id]: (prev[id] ?? 0) + 1,
+    }));
+    const cat = categories.find((c) => c.id === item.cat);
+    mascotSeqRef.current += 1;
+    setMascotEvent({
+      type: 'add_item',
+      seq: mascotSeqRef.current,
+      item,
+      categoryGroup: cat?.group,
+    });
+    notify(`أضيفت "${item.ar}" إلى السلة`);
+  }
+
+  function handleUpdateStoreSettings(next: StoreSettings) {
+    const normalized = normalizeStoreSettings(next);
+    setStoreSettings(normalized);
+    void upsertStoreSettingsRemote(normalized, branches);
+    notify('تم تحديث الإعدادات وأوقات العمل وحالة المحلات وحفظها في السحابة');
+  }
+
+  function handleOpenCart() {
+    setCartOpen(true);
+    mascotSeqRef.current += 1;
+    setMascotEvent({
+      type: 'open_cart',
+      seq: mascotSeqRef.current,
+      cartCount,
+      sampleItemName: cartLines[0]?.ar,
+    });
+  }
+
+  function handleRandomComboGenerated(combo: RandomComboResult) {
+    mascotSeqRef.current += 1;
+    setMascotEvent({
+      type: 'random_pick',
+      seq: mascotSeqRef.current,
+      mealNames: combo.meals.map((m) => m.ar),
+      drinkName: combo.drink?.ar,
+    });
+  }
+
+  function handleAddRandomItems(items: MenuItem[]) {
+    if (!effectiveMenuStatus.isOpen) {
+      notify(
+        activeBranch
+          ? `فرع ${activeBranch.name} مغلق حالياً — ${getClosedReasonText(effectiveMenuStatus)}`
+          : `المحل مغلق حالياً — ${getClosedReasonText(effectiveMenuStatus)}`
+      );
+      return;
+    }
+    const availableItems = items.filter((i) => isItemAvailableInBranch(i, selectedBranchId));
+    if (availableItems.length === 0) {
+      notify('هذه العناصر غير متوفرة في الفرع المختار حالياً');
+      return;
+    }
+    const nextNumber =
+      randomBatches.length > 0
+        ? Math.max(...randomBatches.map((b) => b.number)) + 1
+        : 1;
+    setRandomBatches((prev) => appendRandomBatch(prev, availableItems));
+    mascotSeqRef.current += 1;
+    setMascotEvent({
+      type: 'random_add',
+      seq: mascotSeqRef.current,
+      itemNames: availableItems.map((i) => i.ar),
+    });
+    notify(`تمت إضافة اختيار عشوائي #${nextNumber} (${availableItems.length} عناصر) إلى السلة`);
+  }
+
+  function handleUpdateBatchItemQty(batchId: string, itemId: number, delta: number) {
+    setRandomBatches((prev) => updateRandomBatchItemQty(prev, batchId, itemId, delta));
+  }
+
+  function handleRemoveBatchItem(batchId: string, itemId: number) {
+    setRandomBatches((prev) => removeRandomBatchItem(prev, batchId, itemId));
+  }
+
+  function handleRemoveBatch(batchId: string) {
+    setRandomBatches((prev) => removeRandomBatch(prev, batchId));
+  }
+
+  function handleUpdateQty(id: number, delta: number) {
+    setCart((prev) => {
+      const nextQty = (prev[id] ?? 0) + delta;
+      if (nextQty < 1) {
+        const copy = { ...prev };
+        delete copy[id];
+        return copy;
+      }
+      return { ...prev, [id]: nextQty };
+    });
+  }
+
+  function handleRemoveFromCart(id: number) {
+    setCart((prev) => {
+      const copy = { ...prev };
+      delete copy[id];
+      return copy;
+    });
+  }
+
+  function handleClearCart() {
+    setCart({});
+    setRandomBatches([]);
+    notify('تم تفريغ السلة');
+  }
+
+  function handleAddAdminItem(itemData: Omit<MenuItem, 'id'>) {
+    const newItem: MenuItem = { ...itemData, id: Date.now() };
+    setMenu((prev) => {
+      const next = [newItem, ...prev];
+      void upsertMenuItem(newItem, 0);
+      return next;
+    });
+    notify('تمت إضافة الصنف إلى القائمة وحفظه في السحابة');
+  }
+
+  function handleUpdateItem(id: number, patch: Partial<Omit<MenuItem, 'id'>>) {
+    setMenu((prev) =>
+      prev.map((m, idx) => {
+        if (m.id !== id) return m;
+        const updated = { ...m, ...patch };
+        void upsertMenuItem(updated, idx);
+        return updated;
+      })
+    );
+    notify('تم تحديث بيانات الصنف بنجاح');
+  }
+
+  function handleDeleteItem(id: number) {
+    setMenu((prev) => prev.filter((m) => m.id !== id));
+    setCart((prev) => {
+      const copy = { ...prev };
+      delete copy[id];
+      return copy;
+    });
+    setRandomBatches((prev) => pruneDeletedItemFromBatches(prev, id));
+    void deleteMenuItemRemote(id);
+    notify('تم حذف الصنف من القائمة');
+  }
+
+  function handleAddCategory(catData: Omit<MenuCategory, 'id'>) {
+    const slug = `cat_${Date.now()}`;
+    const newCategory: MenuCategory = { ...catData, id: slug };
+    setCategories((prev) => {
+      const next = [...prev, newCategory];
+      void upsertCategoryRemote(newCategory, next.length - 1);
+      return next;
+    });
+    notify(`تمت إضافة قسم "${catData.ar}" إلى القائمة`);
+  }
+
+  function handleUpdateCategory(id: CategoryId, patch: Partial<Omit<MenuCategory, 'id'>>) {
+    setCategories((prev) =>
+      prev.map((c, idx) => {
+        if (c.id !== id) return c;
+        const updated = { ...c, ...patch };
+        void upsertCategoryRemote(updated, idx);
+        return updated;
+      })
+    );
+    notify('تم تحديث بيانات القسم بنجاح');
+  }
+
+  function handleDeleteCategory(id: CategoryId) {
+    setCategories((prev) => prev.filter((c) => c.id !== id));
+    setSelectedCategories((prev) => prev.filter((cid) => cid !== id));
+    setMenu((prev) => prev.filter((m) => m.cat !== id));
+    void deleteCategoryRemote(id);
+    notify('تم حذف القسم من القائمة');
+  }
+
+  function handleAddBranch(
+    branchData: Omit<BranchInfo, 'id'>,
+    options?: { copyWilayaZones?: boolean }
+  ) {
+    const wilayaId = branchData.wilayaId || DEFAULT_WILAYA_ID;
+    const newBranch: BranchInfo = {
+      ...branchData,
+      wilayaId,
+      id: `branch_${Date.now()}`,
+      googleMapsUrl: buildBranchGoogleMapsUrl(branchData) ?? undefined,
+    };
+    setBranches((prev) => [...prev, newBranch]);
+    void upsertBranchRemote(newBranch, storeSettings);
+
+    if (options?.copyWilayaZones !== false) {
+      setDeliveryZones((prev) => {
+        const cloned = cloneZonesForNewBranch(newBranch.id, wilayaId, prev, undefined, liveDeliveryFee);
+        if (cloned.length > 0) {
+          void upsertDeliveryZonesBatchRemote(cloned);
+          return [...prev, ...cloned];
+        }
+        return prev;
+      });
+    }
+
+    notify(`تمت إضافة فرع "${branchData.name}" إلى الموقع`);
+  }
+
+  function handleUpdateBranch(id: string, patch: Partial<Omit<BranchInfo, 'id'>>) {
+    setBranches((prev) =>
+      prev.map((b) => {
+        if (b.id !== id) return b;
+        const merged = { ...b, ...patch };
+        const updated: BranchInfo = {
+          ...merged,
+          wilayaId: merged.wilayaId || DEFAULT_WILAYA_ID,
+          googleMapsUrl: buildBranchGoogleMapsUrl(merged) ?? undefined,
+        };
+        void upsertBranchRemote(updated, storeSettings);
+        return updated;
+      })
+    );
+    notify('تم تحديث بيانات وموقع الفرع بنجاح');
+  }
+
+  function handleDeleteBranch(id: string) {
+    if (branches.length <= 1) return;
+    setBranches((prev) => (prev.length <= 1 ? prev : prev.filter((b) => b.id !== id)));
+    setDeliveryZones((prev) => prev.filter((z) => z.branchId !== id));
+    if (selectedBranchId === id) {
+      setSelectedBranchId(null);
+    }
+    void deleteBranchRemote(id);
+    notify('تم حذف الفرع من الموقع');
+  }
+
+  function handleAddWilaya(name: string) {
+    const cleaned = name.trim();
+    if (!cleaned) return;
+    const newWilaya: Wilaya = {
+      id: slugifyDeliveryId('wilaya', cleaned),
+      name: cleaned,
+    };
+    setWilayas((prev) => {
+      const next = [...prev, newWilaya];
+      void upsertWilayaRemote(newWilaya, next.length - 1);
+      return next;
+    });
+    notify(`تمت إضافة ولاية "${cleaned}" بنجاح`);
+  }
+
+  function handleDeleteWilaya(id: string) {
+    if (wilayas.length <= 1) return;
+    setWilayas((prev) => prev.filter((w) => w.id !== id));
+    setDeliveryZones((prev) => prev.filter((z) => z.wilayaId !== id));
+    if (selectedWilayaId === id) {
+      setSelectedWilayaId(DEFAULT_WILAYA_ID);
+    }
+    void deleteWilayaRemote(id);
+    notify('تم حذف الولاية');
+  }
+
+  function handleAddZone(zoneData: Omit<DeliveryZone, 'id'>) {
+    const newZone: DeliveryZone = {
+      ...zoneData,
+      id: `${zoneData.branchId}__${slugifyDeliveryId('zone', zoneData.name)}`,
+      price: Math.max(0, Math.round(zoneData.price)),
+    };
+    setDeliveryZones((prev) => {
+      const next = [...prev, newZone];
+      void upsertDeliveryZoneRemote(newZone, next.length - 1);
+      return next;
+    });
+    notify(`تمت إضافة منطقة "${zoneData.name}" بسعر ${newZone.price} دج`);
+  }
+
+  function handleUpdateZone(id: string, patch: Partial<Omit<DeliveryZone, 'id'>>) {
+    setDeliveryZones((prev) =>
+      prev.map((z, idx) => {
+        if (z.id !== id) return z;
+        const updated: DeliveryZone = {
+          ...z,
+          ...patch,
+          price:
+            typeof patch.price === 'number' && Number.isFinite(patch.price)
+              ? Math.max(0, Math.round(patch.price))
+              : z.price,
+        };
+        void upsertDeliveryZoneRemote(updated, idx);
+        return updated;
+      })
+    );
+    notify('تم حفظ سعر التوصيل للمنطقة');
+  }
+
+  function handleDeleteZone(id: string) {
+    setDeliveryZones((prev) => prev.filter((z) => z.id !== id));
+    void deleteDeliveryZoneRemote(id);
+    notify('تم حذف منطقة التوصيل');
+  }
+
+  function handleCloneWilayaZones(
+    targetBranchId: string,
+    wilayaId: string,
+    sourceBranchId?: string
+  ) {
+    const cloned = cloneZonesForNewBranch(
+      targetBranchId,
+      wilayaId,
+      deliveryZones,
+      sourceBranchId,
+      liveDeliveryFee
+    );
+    if (cloned.length === 0) {
+      notify('لا توجد مناطق قوالب جاهزة للنسخ في هذه الولاية بعد — أضف مناطق يدوياً');
+      return;
+    }
+    setDeliveryZones((prev) => [...prev, ...cloned]);
+    void upsertDeliveryZonesBatchRemote(cloned);
+    notify(`تم نسخ ${cloned.length} منطقة توصيل لهذا الفرع — يمكنك تعديل الأسعار الآن`);
+  }
+
+  function handleResetDefaults() {
+    setMenu(DEFAULT_MENU);
+    setCategories(MENU_CATEGORIES);
+    setWilayas(DEFAULT_WILAYAS);
+    setDeliveryZones(DEFAULT_DELIVERY_ZONES);
+    setBranches(BRANCHES);
+    setSelectedWilayaId(DEFAULT_WILAYA_ID);
+    setSelectedCategories([]);
+    void seedDefaultsToSupabase(
+      MENU_CATEGORIES,
+      DEFAULT_MENU,
+      BRANCHES,
+      storeSettings,
+      DEFAULT_WILAYAS,
+      DEFAULT_DELIVERY_ZONES
+    );
+    notify('تمت استعادة القائمة والأقسام والفروع ومناطق التوصيل الأصلية');
+  }
+
+  function handleHeaderSelectGroup(group: 'offers' | 'drinks' | 'all') {
+    setSelectedGroup(group);
+    setSelectedCategories([]);
+    setSearchQuery('');
+  }
+
+  function handleToggleCategory(catId: CategoryId) {
+    setSelectedCategories((prev) => toggleCategorySelection(prev, catId));
+  }
+
+  function handleOrderSubmitted(order: OrderRecord) {
+    setOrders((prev) => [order, ...prev]);
+    void insertOrderRemote(order);
+  }
+
+  function handleClearOrders() {
+    setOrders([]);
+    void clearOrdersRemote();
+    notify('تم تصفير سجل الطلبات');
+  }
+
+  function handleToggleLike(itemId: number) {
+    setLikes((prev) => {
+      const next = toggleItemLike(prev, itemId);
+      void upsertItemLikeRemote(itemId, next[itemId]?.count ?? 0);
+      return next;
+    });
+  }
+
+  function handleAddComment(itemId: number, authorName: string, text: string) {
+    setComments((prev) => {
+      const next = addItemComment(prev, itemId, authorName, text);
+      void upsertItemCommentsRemote(itemId, next[itemId] ?? []);
+      return next;
+    });
+    notify('تم نشر تعليقك بنجاح');
+  }
+
+  function handleToggleCommentHeart(itemId: number, commentId: string) {
+    setComments((prev) => {
+      const next = toggleCommentHeart(prev, itemId, commentId);
+      void upsertItemCommentsRemote(itemId, next[itemId] ?? []);
+      return next;
+    });
+  }
+
+  function handleToggleCommentOwnerHeart(itemId: number, commentId: string) {
+    setComments((prev) => {
+      const next = toggleCommentOwnerHeart(prev, itemId, commentId);
+      void upsertItemCommentsRemote(itemId, next[itemId] ?? []);
+      return next;
+    });
+  }
+
+  function handleAddReply(
+    itemId: number,
+    commentId: string,
+    authorName: string,
+    text: string,
+    asOwner: boolean
+  ) {
+    setComments((prev) => {
+      const next = addCommentReply(prev, itemId, commentId, authorName, text, asOwner);
+      void upsertItemCommentsRemote(itemId, next[itemId] ?? []);
+      return next;
+    });
+    notify(asOwner ? 'تم نشر رد المطعم' : 'تم نشر ردك');
+  }
+
+  function handleToggleReplyHeart(itemId: number, commentId: string, replyId: string) {
+    setComments((prev) => {
+      const next = toggleReplyHeart(prev, itemId, commentId, replyId);
+      void upsertItemCommentsRemote(itemId, next[itemId] ?? []);
+      return next;
+    });
+  }
+
+  function handleToggleReplyOwnerHeart(itemId: number, commentId: string, replyId: string) {
+    setComments((prev) => {
+      const next = toggleReplyOwnerHeart(prev, itemId, commentId, replyId);
+      void upsertItemCommentsRemote(itemId, next[itemId] ?? []);
+      return next;
+    });
+  }
+
+  function handleDeleteComment(itemId: number, commentId: string) {
+    setComments((prev) => {
+      const next = deleteItemComment(prev, itemId, commentId);
+      void upsertItemCommentsRemote(itemId, next[itemId] ?? []);
+      return next;
+    });
+    notify('تم حذف التعليق');
+  }
+
+  function handleDeleteReply(itemId: number, commentId: string, replyId: string) {
+    setComments((prev) => {
+      const next = deleteCommentReply(prev, itemId, commentId, replyId);
+      void upsertItemCommentsRemote(itemId, next[itemId] ?? []);
+      return next;
+    });
+    notify('تم حذف الرد');
+  }
+
+  return (
+    <div className="min-h-screen bg-[#0a0a0a] text-white flex flex-col">
+      {gmpQuotaExceeded && (
+        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+          <span>
+            Google Maps Platform quota reached. If you are the app owner, visit{' '}
+            <a
+              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline font-semibold text-amber-950 hover:text-amber-800"
+            >
+              maps developer site
+            </a>{' '}
+            for instructions to update your account.
+          </span>
+        </div>
+      )}
+      <Header
+        cartCount={cartCount}
+        onOpenCart={handleOpenCart}
+        onSelectGroup={handleHeaderSelectGroup}
+      />
+
+      <Hero
+        storeStatus={storeStatus}
+        branchStatuses={branchStatuses}
+        selectedBranchId={selectedBranchId}
+        selectedBranchStatus={activeBranchStatus}
+        whatsappNumber={liveWhatsappNumber}
+        deliveryFee={liveDeliveryFee}
+        offers={offersList}
+        branches={branches}
+        onAddOffer={handleAddToCart}
+        onViewBranchMap={(branch) => setViewingBranch(branch)}
+      />
+
+      <div className="flex-1">
+        <MenuSection
+          menu={menu}
+          categories={categories}
+          wilayas={wilayas}
+          selectedWilayaId={selectedWilayaId}
+          branches={branches}
+          branchStatuses={branchStatuses}
+          selectedBranchId={selectedBranchId}
+          cart={effectiveCart}
+          likes={likes}
+          comments={comments}
+          selectedGroup={selectedGroup}
+          selectedCategories={selectedCategories}
+          searchQuery={searchQuery}
+          storeClosed={!storeStatus.isOpen}
+          onSelectWilaya={(wilayaId) => {
+            setSelectedWilayaId(wilayaId);
+            setSelectedBranchId(null);
+            setRandomOpen(false);
+          }}
+          onSelectBranch={(branchId) => {
+            setSelectedBranchId(branchId);
+            if (!branchId) {
+              setRandomOpen(false);
+            }
+          }}
+          onViewBranchMap={(branch) => setViewingBranch(branch)}
+          onSelectGroup={setSelectedGroup}
+          onToggleCategory={handleToggleCategory}
+          onClearCategories={() => setSelectedCategories([])}
+          onSearchChange={setSearchQuery}
+          onAddToCart={handleAddToCart}
+          onToggleLike={handleToggleLike}
+          onOpenComments={(item) => setActiveCommentItemId(item.id)}
+          onOpenRandomPicker={() => setRandomOpen(true)}
+        />
+      </div>
+
+      <Footer
+        branches={branches}
+        branchStatuses={branchStatuses}
+        whatsappNumber={liveWhatsappNumber}
+        onViewBranchMap={(branch) => setViewingBranch(branch)}
+      />
+
+      <CartDrawer
+        open={cartOpen}
+        lines={cartLines}
+        regularLines={regularCartLines}
+        randomBatches={randomBatchViews}
+        wilayas={wilayas}
+        deliveryZones={deliveryZones}
+        branches={branches}
+        storeStatus={storeStatus}
+        branchStatuses={branchStatuses}
+        defaultWilayaId={selectedWilayaId}
+        defaultBranchName={activeBranch?.name}
+        whatsappNumber={liveWhatsappNumber}
+        deliveryFee={liveDeliveryFee}
+        onClose={() => setCartOpen(false)}
+        onUpdateQty={handleUpdateQty}
+        onRemoveItem={handleRemoveFromCart}
+        onUpdateBatchItemQty={handleUpdateBatchItemQty}
+        onRemoveBatchItem={handleRemoveBatchItem}
+        onRemoveBatch={handleRemoveBatch}
+        onClearCart={handleClearCart}
+        onOrderSubmitted={handleOrderSubmitted}
+        onNotify={notify}
+      />
+
+      <RandomPickerModal
+        open={randomOpen}
+        menu={menu}
+        categories={categories}
+        storeStatus={effectiveMenuStatus}
+        activeBranchId={selectedBranchId}
+        activeBranchName={activeBranch?.name}
+        commentsOpen={activeCommentItem !== null}
+        likes={likes}
+        comments={comments}
+        onClose={() => setRandomOpen(false)}
+        onComboGenerated={handleRandomComboGenerated}
+        onAddSelected={handleAddRandomItems}
+        onToggleLike={handleToggleLike}
+        onOpenComments={(item) => setActiveCommentItemId(item.id)}
+      />
+
+      <AdminModal
+        open={adminOpen}
+        menu={menu}
+        categories={categories}
+        wilayas={wilayas}
+        deliveryZones={deliveryZones}
+        branches={branches}
+        orders={orders}
+        likes={likes}
+        comments={comments}
+        storeSettings={storeSettings}
+        onClose={handleCloseAdmin}
+        onAuthenticatedChange={setAdminAuthenticated}
+        onAddItem={handleAddAdminItem}
+        onUpdateItem={handleUpdateItem}
+        onDeleteItem={handleDeleteItem}
+        onAddCategory={handleAddCategory}
+        onUpdateCategory={handleUpdateCategory}
+        onDeleteCategory={handleDeleteCategory}
+        onAddBranch={handleAddBranch}
+        onUpdateBranch={handleUpdateBranch}
+        onDeleteBranch={handleDeleteBranch}
+        onAddWilaya={handleAddWilaya}
+        onDeleteWilaya={handleDeleteWilaya}
+        onAddZone={handleAddZone}
+        onUpdateZone={handleUpdateZone}
+        onDeleteZone={handleDeleteZone}
+        onCloneWilayaZones={handleCloneWilayaZones}
+        onUpdateStoreSettings={handleUpdateStoreSettings}
+        onOpenItemComments={(item) => setActiveCommentItemId(item.id)}
+        onToggleCommentOwnerHeart={handleToggleCommentOwnerHeart}
+        onClearOrders={handleClearOrders}
+        onResetDefaults={handleResetDefaults}
+        onNotify={notify}
+      />
+
+      <ItemCommentsModal
+        item={activeCommentItem}
+        comments={activeCommentItem ? (comments[activeCommentItem.id] ?? []) : []}
+        likesCount={activeCommentItem ? (likes[activeCommentItem.id]?.count ?? 0) : 0}
+        likedByMe={activeCommentItem ? (likes[activeCommentItem.id]?.likedByMe ?? false) : false}
+        isOwnerMode={adminAuthenticated}
+        onClose={() => setActiveCommentItemId(null)}
+        onToggleLike={handleToggleLike}
+        onAddComment={handleAddComment}
+        onToggleCommentHeart={handleToggleCommentHeart}
+        onToggleCommentOwnerHeart={handleToggleCommentOwnerHeart}
+        onAddReply={handleAddReply}
+        onToggleReplyHeart={handleToggleReplyHeart}
+        onToggleReplyOwnerHeart={handleToggleReplyOwnerHeart}
+        onDeleteComment={handleDeleteComment}
+        onDeleteReply={handleDeleteReply}
+      />
+
+      <BranchMapModal
+        branch={viewingBranch}
+        onClose={() => setViewingBranch(null)}
+      />
+
+      <FloatingMascot cartCount={cartCount} mascotEvent={mascotEvent} />
+
+      {/* Toast notification */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 inset-x-4 mx-auto max-w-xs z-50 rounded-xl border border-[#f7e300]/50 bg-[#141414] px-4 py-3 text-center text-sm font-bold text-[#f7e300] shadow-2xl"
+        >
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}

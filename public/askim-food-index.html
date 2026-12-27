@@ -1,0 +1,1177 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>أشكيم فود — Askim Food عنابة | القائمة الكاملة والطلب السريع</title>
+  <meta name="description" content="أشكيم فود عنابة - القائمة الرسمية الكاملة والطلب السريع عبر واتساب" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root{--bg:#0a0a0a;--surface:#141414;--elev:#1c1c1c;--yellow:#f7e300;--text:#fff;--muted:#a8a8a8;--border:rgba(255,255,255,.1)}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:'Cairo',Tahoma,sans-serif;overflow-x:hidden}
+    .font-latin{font-family:'Barlow Condensed','Cairo',sans-serif}
+    .stripe{height:10px;background:repeating-linear-gradient(-45deg,#f7e300 0 18px,#0a0a0a 18px 36px)}
+    .wrap{max-width:1280px;margin:0 auto;padding:0 16px}
+    header{position:sticky;top:0;z-index:30;background:rgba(10,10,10,.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--border)}
+    .nav{height:74px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;direction:ltr}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:10px;padding:10px 16px;font-family:inherit;font-weight:800;cursor:pointer;text-decoration:none;transition:.15s;font-size:13px}
+    .btn-y{background:var(--yellow);color:#0a0a0a}
+    .btn-g{background:rgba(255,255,255,.07);color:#fff;border:1px solid rgba(255,255,255,.16)}
+    .btn-r{background:#7f1d1d;color:#fecaca;border:1px solid #ef4444}
+    .hero{position:relative;min-height:460px;display:flex;align-items:center;overflow:hidden;border-bottom:1px solid var(--border)}
+    .hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .6s ease}
+    .hero::after{content:'';position:absolute;inset:0;background:linear-gradient(to left,rgba(10,10,10,.95),rgba(10,10,10,.78) 52%,rgba(10,10,10,.3))}
+    .hero-in{position:relative;z-index:2;padding:52px 0;max-width:680px}
+    .hero-nav{position:relative;z-index:3;display:flex;align-items:center;gap:8px;margin-top:18px}
+    .dot{height:8px;width:8px;border-radius:99px;background:rgba(255,255,255,.4);border:0;cursor:pointer;padding:0}
+    .dot.active{width:28px;background:var(--yellow)}
+    .info-strip{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 0}
+    .info-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;font-size:13px}
+    .branch-box{background:var(--surface);border:1px solid rgba(247,227,0,.35);border-radius:16px;padding:18px;margin:20px 0}
+    .branch-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-top:12px}
+    .branch-card{background:#0f0f0f;border:1px solid var(--border);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}
+    .branch-card.active{border-color:var(--yellow);background:#1b1909}
+    .badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:900}
+    .b-open{background:#059669;color:#fff}.b-closed{background:#dc2626;color:#fff}
+    .brush{display:inline-flex;align-items:center;gap:10px;background:var(--yellow);color:#0a0a0a;padding:6px 20px;clip-path:polygon(1.2% 4%,98.5% 0%,100% 88%,97% 97%,2.5% 100%,0% 14%);font-weight:900;font-size:22px}
+    .toolbar{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
+    .search{flex:1;min-width:220px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:11px 14px;color:#fff;font-family:inherit;font-size:14px}
+    .filter-panel{background:var(--surface);border:1px solid rgba(247,227,0,.45);border-radius:16px;padding:14px;margin-bottom:18px;display:none}
+    .filter-panel.open{display:block}
+    .filter-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+    @media(max-width:640px){.filter-grid{grid-template-columns:1fr}}
+    .cat-btn{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:8px;background:var(--bg);color:#e5e5e5;border:1px solid var(--border);font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;text-align:right;width:100%}
+    .cat-btn.active{background:var(--yellow);color:#0a0a0a;border-color:var(--yellow)}
+    .cat-head{display:flex;align-items:center;gap:14px;margin:32px 0 14px;flex-wrap:wrap}
+    .cat-thumb-btn{width:76px;height:76px;border-radius:99px;border:3px solid var(--yellow);padding:0;background:#141414;overflow:hidden;cursor:zoom-in;flex-shrink:0}
+    .cat-thumb-btn img{width:100%;height:100%;object-fit:cover;display:block}
+    .menu-grid{display:grid;grid-template-columns:1fr 290px;gap:20px;align-items:start}
+    @media(max-width:960px){.menu-grid{grid-template-columns:1fr}.sticky-photo{display:none}}
+    .sticky-photo{position:sticky;top:92px;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:16px;text-align:center}
+    .sticky-photo-btn{width:220px;height:220px;margin:0 auto;border-radius:99px;border:4px solid var(--yellow);padding:0;overflow:hidden;background:#0a0a0a;cursor:zoom-in;display:block}
+    .sticky-photo-btn img{width:100%;height:100%;object-fit:cover;display:block}
+    .rows{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+    .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.06);flex-wrap:wrap}
+    .row:last-child{border-bottom:0}
+    .item-thumb{position:relative;width:58px;height:58px;border-radius:12px;border:1px dashed rgba(255,255,255,.25);background:#1b1b1b;color:#f7e300;font-weight:900;font-size:22px;display:flex;align-items:center;justify-content:center;cursor:zoom-in;overflow:hidden;flex-shrink:0;padding:0}
+    .item-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+    .avail-dot{display:inline-flex;align-items:center;justify-content:center;padding:2px 7px;border-radius:99px;font-size:10px;font-weight:900;white-space:nowrap}
+    .avail-on{background:#059669;color:#fff}.avail-off{background:#dc2626;color:#fff}
+    .price{color:var(--yellow);font-weight:900;white-space:nowrap}
+    .ing-box{width:100%;background:#0e0e0e;border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:8px 10px;font-size:12px;color:#d4d4d4;margin-top:6px;display:none}
+    .ing-box.open{display:block}
+    .drawer-bg,.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:50;display:none;backdrop-filter:blur(4px)}
+    .drawer-bg.open{display:flex;justify-content:flex-start}
+    .modal-bg.open{display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:20px}
+    .drawer{width:min(440px,100%);background:#0f0f0f;height:100%;display:flex;flex-direction:column;border-left:1px solid var(--border)}
+    .drawer-body{flex:1;overflow-y:auto;padding:16px}
+    .modal{width:min(880px,100%);background:#141414;border:1px solid var(--border);border-radius:18px;padding:20px;margin:16px auto}
+    .field{width:100%;background:#1b1b1b;border:1px solid var(--border);border-radius:8px;padding:9px 11px;color:#fff;font-family:inherit;margin-top:4px;font-size:13px}
+    .tabs{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
+    .tab{padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:#0f0f0f;color:#ccc;font-family:inherit;font-weight:800;font-size:12px;cursor:pointer}
+    .tab.active{background:var(--yellow);color:#0a0a0a;border-color:var(--yellow)}
+    .card{background:#191919;border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:10px}
+    .lightbox{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;padding:24px}
+    .lightbox.open{display:flex}
+    .lightbox-inner{max-width:720px;width:100%;text-align:center}
+    .lightbox-inner img{max-height:76vh;max-width:100%;border-radius:16px;border:3px solid var(--yellow)}
+    .lightbox-q{width:220px;height:220px;margin:0 auto;border-radius:18px;border:2px dashed #f7e300;background:#141414;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#f7e300;font-weight:900;padding:20px}
+    .lightbox-close{position:fixed;top:16px;left:16px;width:44px;height:44px;border-radius:99px;background:var(--yellow);color:#0a0a0a;border:0;font-size:24px;font-weight:900;cursor:pointer}
+    .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:80;background:#141414;border:1px solid rgba(247,227,0,.6);color:var(--yellow);padding:10px 18px;border-radius:12px;font-weight:800;font-size:13px;display:none}
+    .toast.show{display:block}
+    footer{border-top:1px solid var(--border);background:#050505;padding:38px 0;margin-top:44px}
+    .foot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:24px}
+  </style>
+</head>
+<body>
+  <div class="stripe"></div>
+  <header>
+    <div class="wrap nav">
+      <a href="#top" class="brand"><svg viewBox="0 0 64 60" fill="none" xmlns="http://www.w3.org/2000/svg" width="44" height="44" aria-hidden="true"><path d="M32 54.5C31.1 54.5 30.2 54.1 29.5 53.5C15.8 42.1 6 33.4 6 21.8C6 12.6 13.1 6 21.6 6C26.4 6 30.1 8.4 32 11.4C33.9 8.4 37.6 6 42.4 6C50.9 6 58 12.6 58 21.8C58 33.4 48.2 42.1 34.5 53.5C33.8 54.1 32.9 54.5 32 54.5Z" stroke="#F7E300" stroke-width="5" stroke-linejoin="round"/><path d="M27.6 38.8L18.2 26.2C14.8 21.6 16.3 15.2 21.4 13.4C25.3 12 29.5 14.3 30.6 18.4L33.5 29.4L27.6 38.8Z" fill="#F7E300"/><path d="M20.2 17.5L23.5 22.8M22.8 15.9L26.1 21.2M25.4 14.3L28.7 19.6" stroke="#0A0A0A" stroke-width="1.9" stroke-linecap="round"/><path d="M32 45.2C32 45.2 29.1 39.2 31.8 31.8L35.2 19.5C36.6 14.7 41.3 12.2 45.8 14.2C49.9 16 51.4 21 48.6 25.1L35.4 44.3C34.5 45.6 32.8 46.1 32 45.2Z" fill="#F7E300"/><ellipse cx="42.5" cy="20.4" rx="4.2" ry="5.8" transform="rotate(28 42.5 20.4)" fill="#0A0A0A"/></svg><span class="font-latin" style="font-size:21px;font-weight:800;line-height:.9">Askim<br/>food</span></a>
+      <div style="display:flex;align-items:center;gap:8px">
+        <button id="cart-open" class="btn btn-y" type="button">السلة (<span id="cart-count">0</span>)</button>
+      </div>
+    </div>
+  </header>
+
+  <section id="top" class="hero">
+    <img id="hero-img" src="/src/assets/images/hero_askim_feast_1798240536140.jpg" alt="عروض أشكيم فود" />
+    <div class="wrap hero-in">
+      <div id="hero-meta" style="color:#f7e300;font-weight:800;font-size:14px;margin-bottom:8px">عنابة • 11:00 – 22:00</div>
+      <div id="hero-status-note" style="display:none;background:rgba(127,29,29,.8);border:1px solid #ef4444;color:#fee2e2;padding:8px 12px;border-radius:10px;font-size:13px;font-weight:700;margin-bottom:10px"></div>
+      <h1 id="hero-title" style="font-size:clamp(30px,5vw,50px);font-weight:900;margin:0 0 10px">عرض 100 ألف يشبّعك</h1>
+      <p id="hero-desc" style="color:#e5e5e5;font-size:16px;line-height:1.7;margin:0 0 16px">غاليت مكسيكان + غاليت دجاج + مشروب 1 لتر</p>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+        <button id="hero-add" class="btn btn-y" type="button">أضف العرض للسلة — <span id="hero-price">1000</span> دج</button>
+        <a href="#menu" class="btn btn-g">تصفح القائمة الكاملة</a>
+      </div>
+      <div class="hero-nav">
+        <button id="hero-prev" class="btn btn-g" style="padding:6px 12px" type="button">→</button>
+        <div id="hero-dots" style="display:flex;gap:6px"></div>
+        <button id="hero-next" class="btn btn-g" style="padding:6px 12px" type="button">←</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="info-strip">
+    <div class="wrap info-grid">
+      <div><strong style="color:#f7e300">أوقات العمل:</strong> <span id="strip-hours">11:00 إلى 22:00</span> · <span id="strip-status" style="font-weight:900"></span></div>
+      <div><strong style="color:#f7e300">التوصيل في عنابة:</strong> <span id="strip-delivery">100 دج</span></div>
+      <div><strong style="color:#f7e300">واتساب الطلبات:</strong> <a id="strip-wa" href="https://wa.me/213557005094" target="_blank" rel="noopener noreferrer" style="color:#fff;font-weight:800;direction:ltr;display:inline-block">0557005094</a></div>
+    </div>
+  </div>
+
+  <main id="menu" class="wrap" style="padding-top:26px">
+    <div class="branch-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--border)">
+        <label for="menu-wilaya" style="font-size:14px;font-weight:900;color:#f7e300">اختر ولايتك لإظهار الفروع المتوفرة</label>
+        <select id="menu-wilaya" class="field" style="width:auto;min-width:210px;margin:0"></select>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+        <div>
+          <h2 style="margin:0;font-size:20px;font-weight:900;color:#f7e300">اختر الفرع الأقرب إليك لعرض القائمة والتوفر</h2>
+          <p id="branch-hint" style="margin:4px 0 0;font-size:13px;color:#ccc">اضغط على الفرع لمعرفة الوجبات المتوفرة فيه والأسعار المحدّثة</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button id="gps-btn" class="btn btn-g" type="button">تحديد أقرب فرع تلقائياً</button>
+          <button id="area-toggle-btn" class="btn btn-g" type="button">اختر منطقتك</button>
+          <button id="change-branch-btn" class="btn btn-g" type="button" style="display:none">تغيير الفرع</button>
+        </div>
+      </div>
+      <div id="geo-notice" style="display:none;margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid rgba(245,158,11,.45);background:rgba(120,53,15,.35);color:#fde68a;font-size:12px;font-weight:700"></div>
+      <div id="area-picker-box" style="display:none;margin-top:10px;padding:10px;border-radius:10px;border:1px solid rgba(247,227,0,.28);background:#121212"></div>
+      <div id="branch-cards" class="branch-grid"></div>
+    </div>
+
+    <div id="menu-body" style="display:none">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:16px">
+        <h2 style="font-size:28px;font-weight:900;margin:0">القائمة الكاملة <span id="active-branch-title" style="color:#f7e300"></span></h2>
+        <span id="items-count" style="color:#a8a8a8;font-weight:700"></span>
+      </div>
+
+      <div class="toolbar">
+        <button id="filter-toggle" class="btn btn-y" type="button">الفلترة: <span id="active-cat-label">جميع الأقسام</span></button>
+        <input id="search-input" class="search" type="search" placeholder="ابحث عن وجبة، تاكوس، بيتزا أو مشروب..." />
+      </div>
+
+      <div id="filter-panel" class="filter-panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+          <strong style="color:#f7e300">اختر قسماً أو أكثر</strong>
+          <div style="display:flex;gap:8px">
+            <button id="filter-all" class="btn btn-g" type="button">عرض الكل</button>
+            <button id="filter-done" class="btn btn-y" type="button">تم</button>
+          </div>
+        </div>
+        <div id="filter-grid" class="filter-grid"></div>
+      </div>
+
+      <div id="menu-sections"></div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap foot-grid">
+      <div>
+        <div class="brand" style="margin-bottom:10px"><svg viewBox="0 0 64 60" fill="none" xmlns="http://www.w3.org/2000/svg" width="44" height="44" aria-hidden="true"><path d="M32 54.5C31.1 54.5 30.2 54.1 29.5 53.5C15.8 42.1 6 33.4 6 21.8C6 12.6 13.1 6 21.6 6C26.4 6 30.1 8.4 32 11.4C33.9 8.4 37.6 6 42.4 6C50.9 6 58 12.6 58 21.8C58 33.4 48.2 42.1 34.5 53.5C33.8 54.1 32.9 54.5 32 54.5Z" stroke="#F7E300" stroke-width="5" stroke-linejoin="round"/><path d="M27.6 38.8L18.2 26.2C14.8 21.6 16.3 15.2 21.4 13.4C25.3 12 29.5 14.3 30.6 18.4L33.5 29.4L27.6 38.8Z" fill="#F7E300"/><path d="M20.2 17.5L23.5 22.8M22.8 15.9L26.1 21.2M25.4 14.3L28.7 19.6" stroke="#0A0A0A" stroke-width="1.9" stroke-linecap="round"/><path d="M32 45.2C32 45.2 29.1 39.2 31.8 31.8L35.2 19.5C36.6 14.7 41.3 12.2 45.8 14.2C49.9 16 51.4 21 48.6 25.1L35.4 44.3C34.5 45.6 32.8 46.1 32 45.2Z" fill="#F7E300"/><ellipse cx="42.5" cy="20.4" rx="4.2" ry="5.8" transform="rotate(28 42.5 20.4)" fill="#0A0A0A"/></svg><span class="font-latin" style="font-size:22px;font-weight:800;line-height:.9">Askim<br/>food</span></div>
+        <p style="color:#a8a8a8;font-size:13px;line-height:1.7">الحجار، سيدي عمار، البوني، الذرعان، شبيطة وغيرها من بلديات عنابة.</p>
+      </div>
+      <div>
+        <h3 style="color:#f7e300;margin:0 0 10px">الفروع والاتصال</h3>
+        <div id="footer-branches"></div>
+      </div>
+      <div>
+        <h3 style="color:#f7e300;margin:0 0 10px">تواصل معنا</h3>
+        <div style="margin-bottom:8px"><a id="footer-wa" href="https://wa.me/213557005094" target="_blank" rel="noopener noreferrer" style="color:#f7e300;font-weight:800;text-decoration:none">واتساب: 0557005094</a></div>
+        <div style="margin-bottom:14px"><a href="https://www.instagram.com/askimfood/" target="_blank" rel="noopener noreferrer" style="color:#ddd;margin-left:12px">إنستغرام</a><a href="https://www.facebook.com/askimfood23/" target="_blank" rel="noopener noreferrer" style="color:#ddd">فيسبوك</a></div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Cart Drawer -->
+  <div id="cart-bg" class="drawer-bg">
+    <div class="drawer">
+      <div style="padding:14px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+        <h3 style="margin:0;color:#f7e300">سلة الطلبات</h3>
+        <button id="cart-close" class="btn btn-g" type="button">×</button>
+      </div>
+      <div class="drawer-body">
+        <div id="cart-items"></div>
+        <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px;font-size:14px">
+          <div style="display:flex;justify-content:space-between;margin-bottom:6px"><span>المجموع الفرعي:</span><strong id="subtotal">0 دج</strong></div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:6px"><span>تكلفة التوصيل:</span><strong id="cart-delivery">100 دج</strong></div>
+          <div style="display:flex;justify-content:space-between;font-size:16px;color:#f7e300"><span>المجموع الإجمالي:</span><strong id="grand-total">0 دج</strong></div>
+        </div>
+        <form id="order-form" style="margin-top:14px">
+          <label style="font-size:12px;display:block">1. الولاية<select id="f-wilaya" class="field"></select></label>
+          <label style="font-size:12px;display:block;margin-top:8px">2. الفرع الأقرب<select id="f-branch" class="field"></select></label>
+          <div id="f-zone-wrap" style="display:none;margin-top:8px">
+            <label style="font-size:12px;display:block">3. منطقتك / حيك (لحساب سعر التوصيل)<select id="f-zone" class="field"></select></label>
+            <div id="f-zone-fee" style="margin-top:5px;font-size:11px;font-weight:800;color:#f7e300"></div>
+          </div>
+          <label style="font-size:12px;display:block;margin-top:8px">الاسم<input id="f-name" class="field" required placeholder="الاسم الكامل" /></label>
+          <label style="font-size:12px;display:block;margin-top:8px">رقم الهاتف<input id="f-phone" class="field" required placeholder="0550 00 00 00" /></label>
+          <label style="font-size:12px;display:block;margin-top:8px">العنوان<input id="f-addr" class="field" required placeholder="الحي، الشارع" /></label>
+          <div style="margin-top:10px;padding:10px;border-radius:10px;border:1px solid var(--border);background:#181818">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+              <span style="font-size:12px;font-weight:700">موقعك على الخريطة (اختياري)</span>
+              <button id="cart-loc-btn" class="btn btn-y" type="button" style="padding:5px 10px;font-size:11px">تحديد موقعي</button>
+            </div>
+            <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+              <select id="cart-area-select" class="field" style="flex:1;min-width:130px;margin-top:0;font-size:11px;padding:6px 8px">
+                <option value="">أو اختر منطقتك (عنابة)...</option>
+              </select>
+              <input id="cart-loc-input" class="field" style="flex:1;min-width:150px;margin-top:0;font-size:11px;padding:6px 8px" dir="ltr" placeholder="رابط خرائط أو 36.798,7.737" />
+            </div>
+            <div id="cart-loc-status" style="margin-top:6px;font-size:11px;color:#f7e300"></div>
+          </div>
+          <div id="cart-closed-alert" style="display:none;margin-top:12px;padding:10px;border-radius:10px;border:1px solid #ef4444;background:rgba(127,29,29,.6);color:#fee2e2;font-size:12px;font-weight:700;text-align:center"></div>
+          <button id="cart-submit-btn" type="submit" class="btn btn-y" style="width:100%;margin-top:14px;background:#22c55e;color:#fff">إرسال الطلب عبر واتساب</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Modal -->
+  <div id="admin-bg" class="modal-bg" role="dialog" aria-modal="true" aria-label="لوحة الإدارة">
+    <div class="modal" id="admin-panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:12px">
+        <h2 style="margin:0;color:#f7e300;font-size:20px">لوحة الإدارة السحابية (Supabase)</h2>
+        <button id="admin-close" class="btn btn-g" type="button">×</button>
+      </div>
+      <div id="admin-login" style="margin-top:16px">
+        <p style="font-size:13px;color:#ccc">أدخل كلمة السر لإدارة الوجبات والأقسام والفروع والمداخيل:</p>
+        <input id="admin-pass" type="password" class="field" placeholder="أدخل كلمة السر" style="max-width:260px" />
+        <button id="admin-login-btn" class="btn btn-y" type="button" style="margin-top:10px">دخول</button>
+      </div>
+      <div id="admin-content" style="display:none">
+        <div class="tabs">
+          <button class="tab active" data-tab="items" type="button">الوجبات والأسعار</button>
+          <button class="tab" data-tab="cats" type="button">الأقسام</button>
+          <button class="tab" data-tab="branches" type="button">الفروع والموقع</button>
+          <button class="tab" data-tab="delivery" type="button">إدارة التوصيل والولايات</button>
+          <button class="tab" data-tab="hours" type="button">الإعدادات والأوقات</button>
+          <button class="tab" data-tab="stats" type="button">المداخيل والطلبات</button>
+        </div>
+        <div id="admin-tab-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lightbox -->
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true">
+    <button id="lightbox-close" class="lightbox-close" type="button">×</button>
+    <div class="lightbox-inner">
+      <img id="lightbox-img" src="" alt="" style="display:none" />
+      <div id="lightbox-q" class="lightbox-q" style="display:none"><span class="font-latin" style="font-size:74px">?</span><span style="font-size:12px;color:#ccc">لا توجد صورة</span></div>
+      <div id="lightbox-title" style="color:#f7e300;font-weight:900;font-size:18px;margin-top:10px"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status"></div>
+
+  <script>
+    const SUPABASE_URL = 'https://tgedkspjamhalgxlsgxu.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_zoP0W9xFDSTku218QUppQg_YqRafaJ_';
+
+    let CATEGORIES = [{"id":"offers","ar":"العروض","fr":"OFFRES SPÉCIALES","image":"/src/assets/images/hero_askim_feast_1798240536140.jpg","group":"offers"},{"id":"petit_pain","ar":"خبز صغير (بوتي بان)","fr":"PETIT PAIN","image":"/assets/menu/petit_pain.jpg","group":"sandwiches"},{"id":"pain_maison","ar":"خبز الدار (بان ميزون)","fr":"PAIN MAISON","image":"/assets/menu/pain_maison.jpg","group":"sandwiches"},{"id":"panini","ar":"بانيني","fr":"PANINI","image":"/assets/menu/panini.jpg","group":"sandwiches"},{"id":"grec","ar":"غريك","fr":"GREC","image":"/assets/menu/grec.jpg","group":"sandwiches"},{"id":"egyptien","ar":"إيجيبسيان","fr":"EGYPTIEN","image":"/assets/menu/egyptien.jpg","group":"sandwiches"},{"id":"sous_marin","ar":"سوماران","fr":"SOUS-MARIN","image":"/assets/menu/sous_marin.jpg","group":"sandwiches"},{"id":"burger","ar":"برغر","fr":"BURGER","image":"/assets/menu/burger.jpg","group":"burgers"},{"id":"tacos_classic","ar":"طاكوس كلاسيك","fr":"TACOS CLASSIC","image":"/assets/menu/tacos_classic.jpg","group":"tacos"},{"id":"maxy_tacos","ar":"ماكسي طاكوس","fr":"MAXY TACOS","image":"/assets/menu/maxy_tacos.jpg","group":"tacos"},{"id":"crunchy_tacos","ar":"كرانشي طاكوس","fr":"CRUNCHY TACOS","image":"/assets/menu/crunchy_tacos.jpg","group":"tacos"},{"id":"crespy_tacos","ar":"كريسبي طاكوس","fr":"CRESPY TACOS","image":"/assets/menu/crespy_tacos.jpg","group":"tacos"},{"id":"askim_tacos","ar":"أشكيم طاكوس","fr":"ASKIM TACOS","image":"/assets/menu/askim_tacos.jpg","group":"tacos"},{"id":"fajitas","ar":"فاهيتاس","fr":"FAJITAS","image":"/assets/menu/fajitas.jpg","group":"tacos"},{"id":"galette","ar":"غاليت","fr":"GALETTE","image":"/assets/menu/galette.jpg","group":"tacos"},{"id":"salade","ar":"سلطة","fr":"SALADE","image":"/assets/menu/salade.jpg","group":"extras"},{"id":"cheese_fries","ar":"تشيز فرايز","fr":"CHEESE FRIES","image":"/assets/menu/cheese_fries.jpg","group":"crispy"},{"id":"gratin","ar":"غراتان","fr":"GRATIN","image":"/assets/menu/gratin.jpg","group":"crispy"},{"id":"panuzzo","ar":"بانوزو","fr":"PANUZZO","image":"/assets/menu/panuzzo.jpg","group":"pizzas"},{"id":"tasty_crousty","ar":"تايستي كروستي","fr":"TASTY CROUSTY","image":"/assets/menu/tasty_crousty.jpg","group":"crispy"},{"id":"crespy_fromage","ar":"كريسبي فروماج","fr":"CRESPY FROMAGE","image":"/assets/menu/crespy_fromage.jpg","group":"crispy"},{"id":"crespy_chicken","ar":"كريسبي تشيكن","fr":"CRESPY CHICKEN","image":"/assets/menu/crespy_chicken.jpg","group":"crispy"},{"id":"pizza_rouge","ar":"بيتزا صوص روج","fr":"PIZZA SAUCE ROUGE","image":"/assets/menu/pizza_rouge.jpg","group":"pizzas"},{"id":"pizza_blanche","ar":"بيتزا صوص بلونش","fr":"PIZZA SAUCE BLANCHE","image":"/assets/menu/pizza_blanche.jpg","group":"pizzas"},{"id":"souffle","ar":"سوفلي","fr":"SOUFFLÉ","image":"/assets/menu/souffle.jpg","group":"pizzas"},{"id":"makloub","ar":"مقلوب","fr":"MAKLOUB","image":"/assets/menu/makloub.jpg","group":"sandwiches"},{"id":"frites","ar":"فريت (بطاطا مقلية)","fr":"FRITES","image":"/assets/menu/frites.jpg","group":"crispy"},{"id":"supplements","ar":"إضافات","fr":"SUPPLÉMENTS","image":"/assets/menu/cheese_fries.jpg","group":"extras"},{"id":"sauces","ar":"صوصات","fr":"SAUCES","image":"/assets/menu/frites.jpg","group":"extras"},{"id":"drinks","ar":"المشروبات الغازية والمياه","fr":"BOISSONS & EAU (≤ 1L)","image":"/src/assets/images/cat_drinks_algerian_1798240537253.jpg","group":"drinks"}];
+    let ITEMS = [{"id":1,"cat":"offers","ar":"عرض 100 ألف يشبّعك","fr":"Galette mexicaine + galette poulet + boisson 1L","price":1000,"img":"/src/assets/images/hero_askim_feast_1798240536140.jpg","note":"غاليت مكسيكان + غاليت دجاج + مشروب 1 لتر","ingredients":"غاليت مكسيكان + غاليت دجاج + مشروب 1 لتر — يُحضر طازجاً عند الطلب مع صوصات أشكيم المميزة","available":true,"branchAvailability":{}},{"id":2,"cat":"offers","ar":"كريسبي بوكس (شخصين)","fr":"Crespy Box (2 Personnes)","price":1500,"img":"/src/assets/images/offer_crispy_box_two_1798244986413.jpg","note":"تشكيلة كريسبي تشيكن مع فريت وصوصات لشخصين","ingredients":"تشكيلة كريسبي تشيكن مع فريت وصوصات لشخصين — يُحضر طازجاً عند الطلب مع صوصات أشكيم المميزة","available":true,"branchAvailability":{}},{"id":3,"cat":"offers","ar":"سباسيال كريسبي بوكس عائلي (4 أشخاص)","fr":"Spécial Crespy Box (Familial 4 Personnes)","price":3000,"img":"/src/assets/images/offer_family_crispy_box_1798244986712.jpg","note":"بوكس عائلي مشكل يكفي 4 أشخاص","ingredients":"بوكس عائلي مشكل يكفي 4 أشخاص — يُحضر طازجاً عند الطلب مع صوصات أشكيم المميزة","available":true,"branchAvailability":{}},{"id":4,"cat":"petit_pain","ar":"بوتي بان دجاج","fr":"POULET","price":300,"img":"","ingredients":"خبز صغير طازج، دجاج، بطاطا مقلية، خس، طماطم، صوص أشكيم الخاصة","available":true,"branchAvailability":{}},{"id":5,"cat":"petit_pain","ar":"بوتي بان لحم مفروم","fr":"VIANDE HACHÉE","price":350,"img":"","ingredients":"خبز صغير طازج، لحم مفروم، بطاطا مقلية، خس، طماطم، صوص أشكيم الخاصة","available":true,"branchAvailability":{}},{"id":6,"cat":"petit_pain","ar":"بوتي بان دجاج مفروم","fr":"POULET HACHÉ","price":300,"img":"","ingredients":"خبز صغير طازج، دجاج مفروم، بطاطا مقلية، خس، طماطم، صوص أشكيم الخاصة","available":true,"branchAvailability":{}},{"id":7,"cat":"petit_pain","ar":"بوتي بان مرقاز (سباسيال)","fr":"MERGUEZ (SPÉCIAL)","price":400,"img":"","ingredients":"خبز صغير طازج، مرقاز (سباسيال)، بطاطا مقلية، خس، طماطم، صوص أشكيم الخاصة","available":true,"branchAvailability":{}},{"id":8,"cat":"petit_pain","ar":"بوتي بان كبدة","fr":"KEBDA","price":350,"img":"","ingredients":"خبز صغير طازج، كبدة، بطاطا مقلية، خس، طماطم، صوص أشكيم الخاصة","available":true,"branchAvailability":{}},{"id":9,"cat":"petit_pain","ar":"بوتي بان مكسيكان","fr":"MEXICAIN","price":350,"img":"","ingredients":"خبز صغير طازج، مكسيكان، بطاطا مقلية، خس، طماطم، صوص أشكيم الخاصة","available":true,"branchAvailability":{}},{"id":10,"cat":"petit_pain","ar":"بوتي بان دجاج ماريني","fr":"POULET MARINÉ","price":350,"img":"","ingredients":"خبز صغير طازج، دجاج ماريني، بطاطا مقلية، خس، طماطم، صوص أشكيم الخاصة","available":true,"branchAvailability":{}},{"id":11,"cat":"petit_pain","ar":"بوتي بان ميكس 3 لحوم","fr":"MIXTE VIANDE 3","price":500,"img":"","ingredients":"خبز صغير طازج، ميكس 3 لحوم، بطاطا مقلية، خس، طماطم، صوص أشكيم الخاصة","available":true,"branchAvailability":{}},{"id":12,"cat":"petit_pain","ar":"بوتي بان 3 أجبان","fr":"3 FROMAGES","price":600,"img":"","ingredients":"خبز صغير طازج، 3 أجبان، بطاطا مقلية، خس، طماطم، صوص أشكيم الخاصة","available":true,"branchAvailability":{}},{"id":13,"cat":"petit_pain","ar":"بوتي بان سباسيال","fr":"SPÉCIAL","price":450,"img":"","ingredients":"خبز صغير طازج، سباسيال، بطاطا مقلية، خس، طماطم، صوص أشكيم الخاصة","available":true,"branchAvailability":{}},{"id":14,"cat":"pain_maison","ar":"بان ميزون دجاج","fr":"POULET","price":300,"img":"","ingredients":"خبز الدار محمّر، دجاج، بطاطا مقلية، جبن ذائب، سلطة طازجة، صوص","available":true,"branchAvailability":{}},{"id":15,"cat":"pain_maison","ar":"بان ميزون لحم مفروم","fr":"VIANDE HACHÉE","price":350,"img":"","ingredients":"خبز الدار محمّر، لحم مفروم، بطاطا مقلية، جبن ذائب، سلطة طازجة، صوص","available":true,"branchAvailability":{}},{"id":16,"cat":"pain_maison","ar":"بان ميزون مرقاز (سباسيال)","fr":"MERGUEZ (SPÉCIAL)","price":400,"img":"","ingredients":"خبز الدار محمّر، مرقاز (سباسيال)، بطاطا مقلية، جبن ذائب، سلطة طازجة، صوص","available":true,"branchAvailability":{}},{"id":17,"cat":"pain_maison","ar":"بان ميزون كبدة","fr":"KEBDA","price":350,"img":"","ingredients":"خبز الدار محمّر، كبدة، بطاطا مقلية، جبن ذائب، سلطة طازجة، صوص","available":true,"branchAvailability":{}},{"id":18,"cat":"pain_maison","ar":"بان ميزون مكسيكان","fr":"MEXICAIN","price":350,"img":"","ingredients":"خبز الدار محمّر، مكسيكان، بطاطا مقلية، جبن ذائب، سلطة طازجة، صوص","available":true,"branchAvailability":{}},{"id":19,"cat":"pain_maison","ar":"بان ميزون دجاج ماريني","fr":"POULET MARINÉ","price":350,"img":"","ingredients":"خبز الدار محمّر، دجاج ماريني، بطاطا مقلية، جبن ذائب، سلطة طازجة، صوص","available":true,"branchAvailability":{}},{"id":20,"cat":"pain_maison","ar":"بان ميزون ميكس لحوم","fr":"MIXTE VIANDE","price":350,"img":"","ingredients":"خبز الدار محمّر، ميكس لحوم، بطاطا مقلية، جبن ذائب، سلطة طازجة، صوص","available":true,"branchAvailability":{}},{"id":21,"cat":"pain_maison","ar":"بان ميزون 3 أجبان","fr":"3 FROMAGES","price":600,"img":"","ingredients":"خبز الدار محمّر، 3 أجبان، بطاطا مقلية، جبن ذائب، سلطة طازجة، صوص","available":true,"branchAvailability":{}},{"id":22,"cat":"pain_maison","ar":"بان ميزون سباسيال","fr":"SPÉCIAL","price":450,"img":"","ingredients":"خبز الدار محمّر، سباسيال، بطاطا مقلية، جبن ذائب، سلطة طازجة، صوص","available":true,"branchAvailability":{}},{"id":23,"cat":"panini","ar":"بانيني تونة","fr":"THON","price":300,"img":"","ingredients":"خبز بانيني محمّص، تونة، جبن موزاريلا ذائب، صوص جبن أو ثومية","available":true,"branchAvailability":{}},{"id":24,"cat":"panini","ar":"بانيني دجاج","fr":"POULET","price":250,"img":"","ingredients":"خبز بانيني محمّص، دجاج، جبن موزاريلا ذائب، صوص جبن أو ثومية","available":true,"branchAvailability":{}},{"id":25,"cat":"panini","ar":"بانيني لحم مفروم","fr":"VIANDE HACHÉE","price":300,"img":"","ingredients":"خبز بانيني محمّص، لحم مفروم، جبن موزاريلا ذائب، صوص جبن أو ثومية","available":true,"branchAvailability":{}},{"id":26,"cat":"panini","ar":"بانيني دجاج مفروم","fr":"POULET HACHÉ","price":250,"img":"","ingredients":"خبز بانيني محمّص، دجاج مفروم، جبن موزاريلا ذائب، صوص جبن أو ثومية","available":true,"branchAvailability":{}},{"id":27,"cat":"panini","ar":"بانيني مرقاز (سباسيال)","fr":"MERGUEZ (SPÉCIAL)","price":350,"img":"","ingredients":"خبز بانيني محمّص، مرقاز (سباسيال)، جبن موزاريلا ذائب، صوص جبن أو ثومية","available":true,"branchAvailability":{}},{"id":28,"cat":"panini","ar":"بانيني كبدة","fr":"KEBDA","price":300,"img":"","ingredients":"خبز بانيني محمّص، كبدة، جبن موزاريلا ذائب، صوص جبن أو ثومية","available":true,"branchAvailability":{}},{"id":29,"cat":"panini","ar":"بانيني دجاج ماريني","fr":"POULET MARINÉ","price":300,"img":"","ingredients":"خبز بانيني محمّص، دجاج ماريني، جبن موزاريلا ذائب، صوص جبن أو ثومية","available":true,"branchAvailability":{}},{"id":30,"cat":"panini","ar":"بانيني مكسيكان","fr":"MEXICAIN","price":300,"img":"","ingredients":"خبز بانيني محمّص، مكسيكان، جبن موزاريلا ذائب، صوص جبن أو ثومية","available":true,"branchAvailability":{}},{"id":31,"cat":"panini","ar":"بانيني 3 أجبان","fr":"3 FROMAGES","price":450,"img":"","ingredients":"خبز بانيني محمّص، 3 أجبان، جبن موزاريلا ذائب، صوص جبن أو ثومية","available":true,"branchAvailability":{}},{"id":32,"cat":"panini","ar":"بانيني 5 أجبان","fr":"5 FROMAGES","price":550,"img":"","ingredients":"خبز بانيني محمّص، 5 أجبان، جبن موزاريلا ذائب، صوص جبن أو ثومية","available":true,"branchAvailability":{}},{"id":33,"cat":"panini","ar":"بانيني سباسيال","fr":"SPÉCIAL","price":400,"img":"","ingredients":"خبز بانيني محمّص، سباسيال، جبن موزاريلا ذائب، صوص جبن أو ثومية","available":true,"branchAvailability":{}},{"id":34,"cat":"grec","ar":"غريك دجاج","fr":"POULET","price":450,"img":"","ingredients":"خبز غريك، دجاج، بطاطا مقلية، جبن شيدر، سلطة طازجة، صوص بيضاء","available":true,"branchAvailability":{}},{"id":35,"cat":"grec","ar":"غريك لحم مفروم","fr":"VIANDE HACHÉE","price":500,"img":"","ingredients":"خبز غريك، لحم مفروم، بطاطا مقلية، جبن شيدر، سلطة طازجة، صوص بيضاء","available":true,"branchAvailability":{}},{"id":36,"cat":"grec","ar":"غريك دجاج مفروم","fr":"POULET HACHÉ","price":450,"img":"","ingredients":"خبز غريك، دجاج مفروم، بطاطا مقلية، جبن شيدر، سلطة طازجة، صوص بيضاء","available":true,"branchAvailability":{}},{"id":37,"cat":"grec","ar":"غريك مرقاز (سباسيال)","fr":"MERGUEZ (SPÉCIAL)","price":550,"img":"","ingredients":"خبز غريك، مرقاز (سباسيال)، بطاطا مقلية، جبن شيدر، سلطة طازجة، صوص بيضاء","available":true,"branchAvailability":{}},{"id":38,"cat":"grec","ar":"غريك كبدة","fr":"KEBDA","price":500,"img":"","ingredients":"خبز غريك، كبدة، بطاطا مقلية، جبن شيدر، سلطة طازجة، صوص بيضاء","available":true,"branchAvailability":{}},{"id":39,"cat":"grec","ar":"غريك مكسيكان","fr":"MEXICAIN","price":500,"img":"","ingredients":"خبز غريك، مكسيكان، بطاطا مقلية، جبن شيدر، سلطة طازجة، صوص بيضاء","available":true,"branchAvailability":{}},{"id":40,"cat":"grec","ar":"غريك ميكس لحوم","fr":"MIXTE VIANDE","price":500,"img":"","ingredients":"خبز غريك، ميكس لحوم، بطاطا مقلية، جبن شيدر، سلطة طازجة، صوص بيضاء","available":true,"branchAvailability":{}},{"id":41,"cat":"grec","ar":"غريك دجاج ماريني","fr":"POULET MARINÉ","price":500,"img":"","ingredients":"خبز غريك، دجاج ماريني، بطاطا مقلية، جبن شيدر، سلطة طازجة، صوص بيضاء","available":true,"branchAvailability":{}},{"id":42,"cat":"grec","ar":"غريك 3 أجبان","fr":"3 FROMAGES","price":700,"img":"","ingredients":"خبز غريك، 3 أجبان، بطاطا مقلية، جبن شيدر، سلطة طازجة، صوص بيضاء","available":true,"branchAvailability":{}},{"id":43,"cat":"grec","ar":"غريك 5 أجبان","fr":"5 FROMAGES","price":900,"img":"","ingredients":"خبز غريك، 5 أجبان، بطاطا مقلية، جبن شيدر، سلطة طازجة، صوص بيضاء","available":true,"branchAvailability":{}},{"id":44,"cat":"grec","ar":"غريك سباسيال","fr":"SPÉCIAL","price":650,"img":"","ingredients":"خبز غريك، سباسيال، بطاطا مقلية، جبن شيدر، سلطة طازجة، صوص بيضاء","available":true,"branchAvailability":{}},{"id":45,"cat":"egyptien","ar":"إيجيبسيان دجاج","fr":"POULET","price":400,"img":"","ingredients":"خبز إيجيبسيان طري، دجاج، بطاطا مقلية، جبن ذائب، صوص خاصة","available":true,"branchAvailability":{}},{"id":46,"cat":"egyptien","ar":"إيجيبسيان لحم مفروم","fr":"VIANDE HACHÉE","price":450,"img":"","ingredients":"خبز إيجيبسيان طري، لحم مفروم، بطاطا مقلية، جبن ذائب، صوص خاصة","available":true,"branchAvailability":{}},{"id":47,"cat":"egyptien","ar":"إيجيبسيان دجاج مفروم","fr":"POULET HACHÉ","price":400,"img":"","ingredients":"خبز إيجيبسيان طري، دجاج مفروم، بطاطا مقلية، جبن ذائب، صوص خاصة","available":true,"branchAvailability":{}},{"id":48,"cat":"egyptien","ar":"إيجيبسيان مرقاز (سباسيال)","fr":"MERGUEZ (SPÉCIAL)","price":450,"img":"","ingredients":"خبز إيجيبسيان طري، مرقاز (سباسيال)، بطاطا مقلية، جبن ذائب، صوص خاصة","available":true,"branchAvailability":{}},{"id":49,"cat":"egyptien","ar":"إيجيبسيان كبدة","fr":"KEBDA","price":450,"img":"","ingredients":"خبز إيجيبسيان طري، كبدة، بطاطا مقلية، جبن ذائب، صوص خاصة","available":true,"branchAvailability":{}},{"id":50,"cat":"egyptien","ar":"إيجيبسيان مكسيكان","fr":"MEXICAIN","price":450,"img":"","ingredients":"خبز إيجيبسيان طري، مكسيكان، بطاطا مقلية، جبن ذائب، صوص خاصة","available":true,"branchAvailability":{}},{"id":51,"cat":"egyptien","ar":"إيجيبسيان دجاج ماريني","fr":"POULET MARINÉ","price":450,"img":"","ingredients":"خبز إيجيبسيان طري، دجاج ماريني، بطاطا مقلية، جبن ذائب، صوص خاصة","available":true,"branchAvailability":{}},{"id":52,"cat":"egyptien","ar":"إيجيبسيان ميكس لحوم","fr":"MIXTE VIANDE","price":450,"img":"","ingredients":"خبز إيجيبسيان طري، ميكس لحوم، بطاطا مقلية، جبن ذائب، صوص خاصة","available":true,"branchAvailability":{}},{"id":53,"cat":"egyptien","ar":"إيجيبسيان 3 أجبان","fr":"3 FROMAGES","price":600,"img":"","ingredients":"خبز إيجيبسيان طري، 3 أجبان، بطاطا مقلية، جبن ذائب، صوص خاصة","available":true,"branchAvailability":{}},{"id":54,"cat":"egyptien","ar":"إيجيبسيان 5 أجبان","fr":"5 FROMAGES","price":750,"img":"","ingredients":"خبز إيجيبسيان طري، 5 أجبان، بطاطا مقلية، جبن ذائب، صوص خاصة","available":true,"branchAvailability":{}},{"id":55,"cat":"egyptien","ar":"إيجيبسيان سباسيال","fr":"SPÉCIAL","price":650,"img":"","ingredients":"خبز إيجيبسيان طري، سباسيال، بطاطا مقلية، جبن ذائب، صوص خاصة","available":true,"branchAvailability":{}},{"id":56,"cat":"sous_marin","ar":"سوماران دجاج","fr":"POULET","price":450,"img":"","ingredients":"خبز سوماران طويل، دجاج، بطاطا مقلية، جبن، خس، طماطم، صوص أشكيم","available":true,"branchAvailability":{}},{"id":57,"cat":"sous_marin","ar":"سوماران لحم مفروم","fr":"VIANDE HACHÉE","price":500,"img":"","ingredients":"خبز سوماران طويل، لحم مفروم، بطاطا مقلية، جبن، خس، طماطم، صوص أشكيم","available":true,"branchAvailability":{}},{"id":58,"cat":"sous_marin","ar":"سوماران دجاج مفروم","fr":"POULET HACHÉ","price":450,"img":"","ingredients":"خبز سوماران طويل، دجاج مفروم، بطاطا مقلية، جبن، خس، طماطم، صوص أشكيم","available":true,"branchAvailability":{}},{"id":59,"cat":"sous_marin","ar":"سوماران مرقاز (سباسيال)","fr":"MERGUEZ (SPÉCIAL)","price":550,"img":"","ingredients":"خبز سوماران طويل، مرقاز (سباسيال)، بطاطا مقلية، جبن، خس، طماطم، صوص أشكيم","available":true,"branchAvailability":{}},{"id":60,"cat":"sous_marin","ar":"سوماران كبدة","fr":"KEBDA","price":500,"img":"","ingredients":"خبز سوماران طويل، كبدة، بطاطا مقلية، جبن، خس، طماطم، صوص أشكيم","available":true,"branchAvailability":{}},{"id":61,"cat":"sous_marin","ar":"سوماران مكسيكان","fr":"MEXICAIN","price":500,"img":"","ingredients":"خبز سوماران طويل، مكسيكان، بطاطا مقلية، جبن، خس، طماطم، صوص أشكيم","available":true,"branchAvailability":{}},{"id":62,"cat":"sous_marin","ar":"سوماران دجاج ماريني","fr":"POULET MARINÉ","price":450,"img":"","ingredients":"خبز سوماران طويل، دجاج ماريني، بطاطا مقلية، جبن، خس، طماطم، صوص أشكيم","available":true,"branchAvailability":{}},{"id":63,"cat":"sous_marin","ar":"سوماران ميكس لحوم","fr":"MIXTE VIANDE","price":450,"img":"","ingredients":"خبز سوماران طويل، ميكس لحوم، بطاطا مقلية، جبن، خس، طماطم، صوص أشكيم","available":true,"branchAvailability":{}},{"id":64,"cat":"sous_marin","ar":"سوماران 3 أجبان","fr":"3 FROMAGES","price":750,"img":"","ingredients":"خبز سوماران طويل، 3 أجبان، بطاطا مقلية، جبن، خس، طماطم، صوص أشكيم","available":true,"branchAvailability":{}},{"id":65,"cat":"sous_marin","ar":"سوماران 5 أجبان","fr":"5 FROMAGES","price":900,"img":"","ingredients":"خبز سوماران طويل، 5 أجبان، بطاطا مقلية، جبن، خس، طماطم، صوص أشكيم","available":true,"branchAvailability":{}},{"id":66,"cat":"sous_marin","ar":"سوماران سباسيال","fr":"SPÉCIAL","price":650,"img":"","ingredients":"خبز سوماران طويل، سباسيال، بطاطا مقلية، جبن، خس، طماطم، صوص أشكيم","available":true,"branchAvailability":{}},{"id":67,"cat":"burger","ar":"تشيز برغر","fr":"CHEESE BURGER","price":250,"img":"","ingredients":"خبز برغر بالسمسم، تشيز برغر، جبن شيدر، خس، طماطم، مخلل، صوص برغر خاصة","available":true,"branchAvailability":{}},{"id":68,"cat":"burger","ar":"تشيكن برغر","fr":"CHICKEN BURGER","price":200,"img":"","ingredients":"خبز برغر بالسمسم، تشيكن برغر، جبن شيدر، خس، طماطم، مخلل، صوص برغر خاصة","available":true,"branchAvailability":{}},{"id":69,"cat":"burger","ar":"دبل تشيز برغر","fr":"DOUBLE CHEESE","price":350,"img":"","ingredients":"خبز برغر بالسمسم، دبل تشيز برغر، جبن شيدر، خس، طماطم، مخلل، صوص برغر خاصة","available":true,"branchAvailability":{}},{"id":70,"cat":"burger","ar":"دبل تشيكن برغر","fr":"DOUBLE CHICKEN","price":300,"img":"","ingredients":"خبز برغر بالسمسم، دبل تشيكن برغر، جبن شيدر، خس، طماطم، مخلل، صوص برغر خاصة","available":true,"branchAvailability":{}},{"id":71,"cat":"burger","ar":"برغر رويال","fr":"BURGER ROYAL","price":450,"img":"","ingredients":"خبز برغر بالسمسم، رويال، جبن شيدر، خس، طماطم، مخلل، صوص برغر خاصة","available":true,"branchAvailability":{}},{"id":72,"cat":"burger","ar":"كريسبي برغر","fr":"CRISPY BURGER","price":400,"img":"","ingredients":"خبز برغر بالسمسم، كريسبي برغر، جبن شيدر، خس، طماطم، مخلل، صوص برغر خاصة","available":true,"branchAvailability":{}},{"id":73,"cat":"burger","ar":"برغر ميكس","fr":"BURGER MIXTE","price":400,"img":"","ingredients":"خبز برغر بالسمسم، ميكس، جبن شيدر، خس، طماطم، مخلل، صوص برغر خاصة","available":true,"branchAvailability":{}},{"id":74,"cat":"burger","ar":"برغر باربيكيو","fr":"BURGER BARBECUE","price":450,"img":"","ingredients":"خبز برغر بالسمسم، باربيكيو، جبن شيدر، خس، طماطم، مخلل، صوص برغر خاصة","available":true,"branchAvailability":{}},{"id":75,"cat":"burger","ar":"دبل ميكس برغر","fr":"DOUBLE MIXTE","price":550,"img":"","ingredients":"خبز برغر بالسمسم، دبل ميكس برغر، جبن شيدر، خس، طماطم، مخلل، صوص برغر خاصة","available":true,"branchAvailability":{}},{"id":76,"cat":"burger","ar":"برغر باناشي","fr":"BURGER PANACHÉ","price":700,"img":"","ingredients":"خبز برغر بالسمسم، باناشي، جبن شيدر، خس، طماطم، مخلل، صوص برغر خاصة","available":true,"branchAvailability":{}},{"id":77,"cat":"burger","ar":"أشكيم برغر","fr":"ASKIM BURGER","price":700,"img":"","ingredients":"خبز برغر بالسمسم، أشكيم برغر، جبن شيدر، خس، طماطم، مخلل، صوص برغر خاصة","available":true,"branchAvailability":{}},{"id":78,"cat":"burger","ar":"سماش برغر","fr":"SMASH BURGER","price":800,"img":"","ingredients":"خبز برغر بالسمسم، سماش برغر، جبن شيدر، خس، طماطم، مخلل، صوص برغر خاصة","available":true,"branchAvailability":{}},{"id":79,"cat":"burger","ar":"برغر ستيكس","fr":"BURGER STICKS","price":850,"img":"","ingredients":"خبز برغر بالسمسم، ستيكس، جبن شيدر، خس، طماطم، مخلل، صوص برغر خاصة","available":true,"branchAvailability":{}},{"id":80,"cat":"burger","ar":"بيغ ماك","fr":"BIG MAC","price":1100,"img":"","ingredients":"خبز برغر بالسمسم، بيغ ماك، جبن شيدر، خس، طماطم، مخلل، صوص برغر خاصة","available":true,"branchAvailability":{}},{"id":81,"cat":"burger","ar":"برغر سباسيال","fr":"BURGER SPÉCIAL","price":900,"img":"","ingredients":"خبز برغر بالسمسم، سباسيال، جبن شيدر، خس، طماطم، مخلل، صوص برغر خاصة","available":true,"branchAvailability":{}},{"id":82,"cat":"tacos_classic","ar":"طاكوس كلاسيك دجاج","fr":"POULET","price":450,"img":"","ingredients":"خبز تورتيلا، دجاج، بطاطا مقلية، صوص جبن كريمية، صوص اختيارية","available":true,"branchAvailability":{}},{"id":83,"cat":"tacos_classic","ar":"طاكوس كلاسيك لحم مفروم","fr":"VIANDE HACHÉE","price":500,"img":"","ingredients":"خبز تورتيلا، لحم مفروم، بطاطا مقلية، صوص جبن كريمية، صوص اختيارية","available":true,"branchAvailability":{}},{"id":84,"cat":"tacos_classic","ar":"طاكوس كلاسيك دجاج مفروم","fr":"POULET HACHÉ","price":450,"img":"","ingredients":"خبز تورتيلا، دجاج مفروم، بطاطا مقلية، صوص جبن كريمية، صوص اختيارية","available":true,"branchAvailability":{}},{"id":85,"cat":"tacos_classic","ar":"طاكوس كلاسيك مرقاز (سباسيال)","fr":"MERGUEZ (SPÉCIAL)","price":500,"img":"","ingredients":"خبز تورتيلا، مرقاز (سباسيال)، بطاطا مقلية، صوص جبن كريمية، صوص اختيارية","available":true,"branchAvailability":{}},{"id":86,"cat":"tacos_classic","ar":"طاكوس كلاسيك كبدة","fr":"KEBDA","price":500,"img":"","ingredients":"خبز تورتيلا، كبدة، بطاطا مقلية، صوص جبن كريمية، صوص اختيارية","available":true,"branchAvailability":{}},{"id":87,"cat":"tacos_classic","ar":"طاكوس كلاسيك مكسيكان","fr":"MEXICAIN","price":500,"img":"","ingredients":"خبز تورتيلا، مكسيكان، بطاطا مقلية، صوص جبن كريمية، صوص اختيارية","available":true,"branchAvailability":{}},{"id":88,"cat":"tacos_classic","ar":"طاكوس كلاسيك دجاج باني","fr":"POULET PANÉ","price":450,"img":"","ingredients":"خبز تورتيلا، دجاج باني، بطاطا مقلية، صوص جبن كريمية، صوص اختيارية","available":true,"branchAvailability":{}},{"id":89,"cat":"tacos_classic","ar":"طاكوس كلاسيك دجاج ماريني","fr":"POULET MARINÉ","price":500,"img":"","ingredients":"خبز تورتيلا، دجاج ماريني، بطاطا مقلية، صوص جبن كريمية، صوص اختيارية","available":true,"branchAvailability":{}},{"id":90,"cat":"tacos_classic","ar":"طاكوس كلاسيك ميكس لحوم","fr":"MIXTE VIANDE","price":500,"img":"","ingredients":"خبز تورتيلا، ميكس لحوم، بطاطا مقلية، صوص جبن كريمية، صوص اختيارية","available":true,"branchAvailability":{}},{"id":91,"cat":"tacos_classic","ar":"طاكوس كلاسيك 3 أجبان","fr":"3 FROMAGES","price":650,"img":"","ingredients":"خبز تورتيلا، 3 أجبان، بطاطا مقلية، صوص جبن كريمية، صوص اختيارية","available":true,"branchAvailability":{}},{"id":92,"cat":"tacos_classic","ar":"طاكوس كلاسيك سباسيال","fr":"SPÉCIAL","price":600,"img":"","ingredients":"خبز تورتيلا، سباسيال، بطاطا مقلية، صوص جبن كريمية، صوص اختيارية","available":true,"branchAvailability":{}},{"id":93,"cat":"tacos_classic","ar":"طاكوس كلاسيك غراتيني غرويار","fr":"GRATINÉ GRUYÈRE","price":650,"img":"","ingredients":"خبز تورتيلا، غراتيني غرويار، بطاطا مقلية، صوص جبن كريمية، صوص اختيارية","available":true,"branchAvailability":{}},{"id":94,"cat":"tacos_classic","ar":"طاكوس كلاسيك ستيكس","fr":"STICKS","price":600,"img":"","ingredients":"خبز تورتيلا، ستيكس، بطاطا مقلية، صوص جبن كريمية، صوص اختيارية","available":true,"branchAvailability":{}},{"id":95,"cat":"tacos_classic","ar":"طاكوس كلاسيك ناغتس","fr":"NUGGETS","price":700,"img":"","ingredients":"خبز تورتيلا، ناغتس، بطاطا مقلية، صوص جبن كريمية، صوص اختيارية","available":true,"branchAvailability":{}},{"id":96,"cat":"tacos_classic","ar":"طاكوس كلاسيك كوردون بلو","fr":"CORDON BLEU","price":750,"img":"","ingredients":"خبز تورتيلا، كوردون بلو، بطاطا مقلية، صوص جبن كريمية، صوص اختيارية","available":true,"branchAvailability":{}},{"id":97,"cat":"maxy_tacos","ar":"ماكسي طاكوس دجاج","fr":"POULET","price":800,"img":"","ingredients":"خبز تورتيلا كبير (XL)، دجاج مضاعف، بطاطا مقلية، صوص جبن غنية، صوص","available":true,"branchAvailability":{}},{"id":98,"cat":"maxy_tacos","ar":"ماكسي طاكوس دجاج باني","fr":"POULET PANÉ","price":850,"img":"","ingredients":"خبز تورتيلا كبير (XL)، دجاج باني مضاعف، بطاطا مقلية، صوص جبن غنية، صوص","available":true,"branchAvailability":{}},{"id":99,"cat":"maxy_tacos","ar":"ماكسي طاكوس لحم مفروم","fr":"VIANDE HACHÉE","price":850,"img":"","ingredients":"خبز تورتيلا كبير (XL)، لحم مفروم مضاعف، بطاطا مقلية، صوص جبن غنية، صوص","available":true,"branchAvailability":{}},{"id":100,"cat":"maxy_tacos","ar":"ماكسي طاكوس دجاج مفروم","fr":"POULET HACHÉ","price":800,"img":"","ingredients":"خبز تورتيلا كبير (XL)، دجاج مفروم مضاعف، بطاطا مقلية، صوص جبن غنية، صوص","available":true,"branchAvailability":{}},{"id":101,"cat":"maxy_tacos","ar":"ماكسي طاكوس مرقاز (سباسيال)","fr":"MERGUEZ (SPÉCIAL)","price":1000,"img":"","ingredients":"خبز تورتيلا كبير (XL)، مرقاز (سباسيال) مضاعف، بطاطا مقلية، صوص جبن غنية، صوص","available":true,"branchAvailability":{}},{"id":102,"cat":"maxy_tacos","ar":"ماكسي طاكوس كبدة","fr":"KEBDA","price":850,"img":"","ingredients":"خبز تورتيلا كبير (XL)، كبدة مضاعف، بطاطا مقلية، صوص جبن غنية، صوص","available":true,"branchAvailability":{}},{"id":103,"cat":"maxy_tacos","ar":"ماكسي طاكوس مكسيكان","fr":"MEXICAIN","price":850,"img":"","ingredients":"خبز تورتيلا كبير (XL)، مكسيكان مضاعف، بطاطا مقلية، صوص جبن غنية، صوص","available":true,"branchAvailability":{}},{"id":104,"cat":"maxy_tacos","ar":"ماكسي طاكوس دجاج ماريني","fr":"POULET MARINÉ","price":900,"img":"","ingredients":"خبز تورتيلا كبير (XL)، دجاج ماريني مضاعف، بطاطا مقلية، صوص جبن غنية، صوص","available":true,"branchAvailability":{}},{"id":105,"cat":"maxy_tacos","ar":"ماكسي طاكوس ميكس لحوم","fr":"MIXTE VIANDE","price":900,"img":"","ingredients":"خبز تورتيلا كبير (XL)، ميكس لحوم مضاعف، بطاطا مقلية، صوص جبن غنية، صوص","available":true,"branchAvailability":{}},{"id":106,"cat":"maxy_tacos","ar":"ماكسي طاكوس تريبل ميكس لحوم","fr":"TRIPLE MIXTE VIANDE","price":1000,"img":"","ingredients":"خبز تورتيلا كبير (XL)، تريبل ميكس لحوم مضاعف، بطاطا مقلية، صوص جبن غنية، صوص","available":true,"branchAvailability":{}},{"id":107,"cat":"maxy_tacos","ar":"ماكسي طاكوس 3 أجبان","fr":"3 FROMAGES","price":1200,"img":"","ingredients":"خبز تورتيلا كبير (XL)، 3 أجبان مضاعف، بطاطا مقلية، صوص جبن غنية، صوص","available":true,"branchAvailability":{}},{"id":108,"cat":"maxy_tacos","ar":"ماكسي طاكوس 5 أجبان","fr":"5 FROMAGES","price":1400,"img":"","ingredients":"خبز تورتيلا كبير (XL)، 5 أجبان مضاعف، بطاطا مقلية، صوص جبن غنية، صوص","available":true,"branchAvailability":{}},{"id":109,"cat":"maxy_tacos","ar":"ماكسي طاكوس سباسيال","fr":"SPÉCIAL","price":1100,"img":"","ingredients":"خبز تورتيلا كبير (XL)، سباسيال مضاعف، بطاطا مقلية، صوص جبن غنية، صوص","available":true,"branchAvailability":{}},{"id":110,"cat":"maxy_tacos","ar":"ماكسي طاكوس غراتيني غرويار","fr":"GRATINÉ GRUYÈRE","price":1500,"img":"","ingredients":"خبز تورتيلا كبير (XL)، غراتيني غرويار مضاعف، بطاطا مقلية، صوص جبن غنية، صوص","available":true,"branchAvailability":{}},{"id":111,"cat":"maxy_tacos","ar":"ماكسي طاكوس كوردون بلو","fr":"CORDON BLEU","price":1400,"img":"","ingredients":"خبز تورتيلا كبير (XL)، كوردون بلو مضاعف، بطاطا مقلية، صوص جبن غنية، صوص","available":true,"branchAvailability":{}},{"id":112,"cat":"maxy_tacos","ar":"ماكسي طاكوس ناغتس","fr":"NUGGETS","price":1300,"img":"","ingredients":"خبز تورتيلا كبير (XL)، ناغتس مضاعف، بطاطا مقلية، صوص جبن غنية، صوص","available":true,"branchAvailability":{}},{"id":113,"cat":"crunchy_tacos","ar":"كرانشي طاكوس دجاج","fr":"POULET","price":750,"img":"","ingredients":"خبز تورتيلا محمّص بالجبن، دجاج مقرمش، بطاطا مقلية، صوص جبن، صوص خاصة","available":true,"branchAvailability":{}},{"id":114,"cat":"crunchy_tacos","ar":"كرانشي طاكوس دجاج باني","fr":"POULET PANÉ","price":800,"img":"","ingredients":"خبز تورتيلا محمّص بالجبن، دجاج باني مقرمش، بطاطا مقلية، صوص جبن، صوص خاصة","available":true,"branchAvailability":{}},{"id":115,"cat":"crunchy_tacos","ar":"كرانشي طاكوس لحم مفروم","fr":"VIANDE HACHÉE","price":800,"img":"","ingredients":"خبز تورتيلا محمّص بالجبن، لحم مفروم مقرمش، بطاطا مقلية، صوص جبن، صوص خاصة","available":true,"branchAvailability":{}},{"id":116,"cat":"crunchy_tacos","ar":"كرانشي طاكوس دجاج مفروم","fr":"POULET HACHÉ","price":750,"img":"","ingredients":"خبز تورتيلا محمّص بالجبن، دجاج مفروم مقرمش، بطاطا مقلية، صوص جبن، صوص خاصة","available":true,"branchAvailability":{}},{"id":117,"cat":"crunchy_tacos","ar":"كرانشي طاكوس مرقاز (سباسيال)","fr":"MERGUEZ (SPÉCIAL)","price":900,"img":"","ingredients":"خبز تورتيلا محمّص بالجبن، مرقاز (سباسيال) مقرمش، بطاطا مقلية، صوص جبن، صوص خاصة","available":true,"branchAvailability":{}},{"id":118,"cat":"crunchy_tacos","ar":"كرانشي طاكوس كبدة","fr":"KEBDA","price":800,"img":"","ingredients":"خبز تورتيلا محمّص بالجبن، كبدة مقرمش، بطاطا مقلية، صوص جبن، صوص خاصة","available":true,"branchAvailability":{}},{"id":119,"cat":"crunchy_tacos","ar":"كرانشي طاكوس مكسيكان","fr":"MEXICAIN","price":800,"img":"","ingredients":"خبز تورتيلا محمّص بالجبن، مكسيكان مقرمش، بطاطا مقلية، صوص جبن، صوص خاصة","available":true,"branchAvailability":{}},{"id":120,"cat":"crunchy_tacos","ar":"كرانشي طاكوس دجاج ماريني","fr":"POULET MARINÉ","price":800,"img":"","ingredients":"خبز تورتيلا محمّص بالجبن، دجاج ماريني مقرمش، بطاطا مقلية، صوص جبن، صوص خاصة","available":true,"branchAvailability":{}},{"id":121,"cat":"crunchy_tacos","ar":"كرانشي طاكوس ميكس لحوم","fr":"MIXTE VIANDE","price":800,"img":"","ingredients":"خبز تورتيلا محمّص بالجبن، ميكس لحوم مقرمش، بطاطا مقلية، صوص جبن، صوص خاصة","available":true,"branchAvailability":{}},{"id":122,"cat":"crunchy_tacos","ar":"كرانشي طاكوس 3 أجبان","fr":"3 FROMAGES","price":1000,"img":"","ingredients":"خبز تورتيلا محمّص بالجبن، 3 أجبان مقرمش، بطاطا مقلية، صوص جبن، صوص خاصة","available":true,"branchAvailability":{}},{"id":123,"cat":"crunchy_tacos","ar":"كرانشي طاكوس 5 أجبان","fr":"5 FROMAGES","price":1200,"img":"","ingredients":"خبز تورتيلا محمّص بالجبن، 5 أجبان مقرمش، بطاطا مقلية، صوص جبن، صوص خاصة","available":true,"branchAvailability":{}},{"id":124,"cat":"crunchy_tacos","ar":"كرانشي طاكوس سباسيال","fr":"SPÉCIAL","price":1100,"img":"","ingredients":"خبز تورتيلا محمّص بالجبن، سباسيال مقرمش، بطاطا مقلية، صوص جبن، صوص خاصة","available":true,"branchAvailability":{}},{"id":125,"cat":"crunchy_tacos","ar":"كرانشي طاكوس غراتيني غرويار","fr":"GRATINÉ GRUYÈRE","price":1250,"img":"","ingredients":"خبز تورتيلا محمّص بالجبن، غراتيني غرويار مقرمش، بطاطا مقلية، صوص جبن، صوص خاصة","available":true,"branchAvailability":{}},{"id":126,"cat":"crunchy_tacos","ar":"كرانشي طاكوس كوردون بلو","fr":"CORDON BLEU","price":1300,"img":"","ingredients":"خبز تورتيلا محمّص بالجبن، كوردون بلو مقرمش، بطاطا مقلية، صوص جبن، صوص خاصة","available":true,"branchAvailability":{}},{"id":127,"cat":"crunchy_tacos","ar":"كرانشي طاكوس ناغتس","fr":"NUGGETS","price":1200,"img":"","ingredients":"خبز تورتيلا محمّص بالجبن، ناغتس مقرمش، بطاطا مقلية، صوص جبن، صوص خاصة","available":true,"branchAvailability":{}},{"id":128,"cat":"crespy_tacos","ar":"كريسبي طاكوس دجاج","fr":"POULET","price":600,"img":"","ingredients":"خبز تورتيلا، دجاج كريسبي مقرمش (دجاج)، بطاطا مقلية، صوص جبن، صوص","available":true,"branchAvailability":{}},{"id":129,"cat":"crespy_tacos","ar":"كريسبي طاكوس دجاج باني","fr":"POULET PANÉ","price":650,"img":"","ingredients":"خبز تورتيلا، دجاج كريسبي مقرمش (دجاج باني)، بطاطا مقلية، صوص جبن، صوص","available":true,"branchAvailability":{}},{"id":130,"cat":"crespy_tacos","ar":"كريسبي طاكوس لحم مفروم","fr":"VIANDE HACHÉE","price":650,"img":"","ingredients":"خبز تورتيلا، دجاج كريسبي مقرمش (لحم مفروم)، بطاطا مقلية، صوص جبن، صوص","available":true,"branchAvailability":{}},{"id":131,"cat":"crespy_tacos","ar":"كريسبي طاكوس دجاج مفروم","fr":"POULET HACHÉ","price":600,"img":"","ingredients":"خبز تورتيلا، دجاج كريسبي مقرمش (دجاج مفروم)، بطاطا مقلية، صوص جبن، صوص","available":true,"branchAvailability":{}},{"id":132,"cat":"crespy_tacos","ar":"كريسبي طاكوس مرقاز (سباسيال)","fr":"MERGUEZ (SPÉCIAL)","price":700,"img":"","ingredients":"خبز تورتيلا، دجاج كريسبي مقرمش (مرقاز (سباسيال))، بطاطا مقلية، صوص جبن، صوص","available":true,"branchAvailability":{}},{"id":133,"cat":"crespy_tacos","ar":"كريسبي طاكوس كبدة","fr":"KEBDA","price":650,"img":"","ingredients":"خبز تورتيلا، دجاج كريسبي مقرمش (كبدة)، بطاطا مقلية، صوص جبن، صوص","available":true,"branchAvailability":{}},{"id":134,"cat":"crespy_tacos","ar":"كريسبي طاكوس مكسيكان","fr":"MEXICAIN","price":650,"img":"","ingredients":"خبز تورتيلا، دجاج كريسبي مقرمش (مكسيكان)، بطاطا مقلية، صوص جبن، صوص","available":true,"branchAvailability":{}},{"id":135,"cat":"crespy_tacos","ar":"كريسبي طاكوس دجاج ماريني","fr":"POULET MARINÉ","price":650,"img":"","ingredients":"خبز تورتيلا، دجاج كريسبي مقرمش (دجاج ماريني)، بطاطا مقلية، صوص جبن، صوص","available":true,"branchAvailability":{}},{"id":136,"cat":"crespy_tacos","ar":"كريسبي طاكوس ميكس لحوم","fr":"MIXTE VIANDE","price":650,"img":"","ingredients":"خبز تورتيلا، دجاج كريسبي مقرمش (ميكس لحوم)، بطاطا مقلية، صوص جبن، صوص","available":true,"branchAvailability":{}},{"id":137,"cat":"crespy_tacos","ar":"كريسبي طاكوس إضافة غرويار","fr":"SUPPLÉMENT GRUYÈRE","price":750,"img":"","ingredients":"خبز تورتيلا، دجاج كريسبي مقرمش (إضافة غرويار)، بطاطا مقلية، صوص جبن، صوص","available":true,"branchAvailability":{}},{"id":138,"cat":"crespy_tacos","ar":"كريسبي طاكوس 3 أجبان","fr":"3 FROMAGES","price":900,"img":"","ingredients":"خبز تورتيلا، دجاج كريسبي مقرمش (3 أجبان)، بطاطا مقلية، صوص جبن، صوص","available":true,"branchAvailability":{}},{"id":139,"cat":"crespy_tacos","ar":"كريسبي طاكوس 5 أجبان","fr":"5 FROMAGES","price":1100,"img":"","ingredients":"خبز تورتيلا، دجاج كريسبي مقرمش (5 أجبان)، بطاطا مقلية، صوص جبن، صوص","available":true,"branchAvailability":{}},{"id":140,"cat":"crespy_tacos","ar":"كريسبي طاكوس سباسيال","fr":"SPÉCIAL","price":750,"img":"","ingredients":"خبز تورتيلا، دجاج كريسبي مقرمش (سباسيال)، بطاطا مقلية، صوص جبن، صوص","available":true,"branchAvailability":{}},{"id":141,"cat":"crespy_tacos","ar":"كريسبي طاكوس إكسترا سباسيال","fr":"EXTRA (SPÉCIAL)","price":900,"img":"","ingredients":"خبز تورتيلا، دجاج كريسبي مقرمش (إكسترا سباسيال)، بطاطا مقلية، صوص جبن، صوص","available":true,"branchAvailability":{}},{"id":142,"cat":"crespy_tacos","ar":"كريسبي طاكوس غراتيني غرويار","fr":"GRATINÉ GRUYÈRE","price":850,"img":"","ingredients":"خبز تورتيلا، دجاج كريسبي مقرمش (غراتيني غرويار)، بطاطا مقلية، صوص جبن، صوص","available":true,"branchAvailability":{}},{"id":143,"cat":"askim_tacos","ar":"أشكيم طاكوس كلاسيك","fr":"CLASSIC","price":600,"img":"","ingredients":"خبز تورتيلا، كلاسيك، خلطات أشكيم السرية، بطاطا مقلية، أجبان ذائبة، صوص خاصة","available":true,"branchAvailability":{}},{"id":144,"cat":"askim_tacos","ar":"أشكيم طاكوس سباسيال","fr":"SPÉCIAL","price":800,"img":"","ingredients":"خبز تورتيلا، سباسيال، خلطات أشكيم السرية، بطاطا مقلية، أجبان ذائبة، صوص خاصة","available":true,"branchAvailability":{}},{"id":145,"cat":"askim_tacos","ar":"أشكيم طاكوس 3 أجبان","fr":"3 FROMAGES","price":1000,"img":"","ingredients":"خبز تورتيلا، 3 أجبان، خلطات أشكيم السرية، بطاطا مقلية، أجبان ذائبة، صوص خاصة","available":true,"branchAvailability":{}},{"id":146,"cat":"fajitas","ar":"فاهيتاس دجاج","fr":"POULET","price":600,"img":"","ingredients":"خبز فاهيتاس، دجاج متبل، فلفل حلو وبصل مشوي، جبن ذائب، صوص مكسيكان","available":true,"branchAvailability":{}},{"id":147,"cat":"fajitas","ar":"فاهيتاس لحم مفروم","fr":"VIANDE HACHÉE","price":650,"img":"","ingredients":"خبز فاهيتاس، لحم مفروم متبل، فلفل حلو وبصل مشوي، جبن ذائب، صوص مكسيكان","available":true,"branchAvailability":{}},{"id":148,"cat":"fajitas","ar":"فاهيتاس دجاج مفروم","fr":"POULET HACHÉ","price":600,"img":"","ingredients":"خبز فاهيتاس، دجاج مفروم متبل، فلفل حلو وبصل مشوي، جبن ذائب، صوص مكسيكان","available":true,"branchAvailability":{}},{"id":149,"cat":"fajitas","ar":"فاهيتاس مرقاز (سباسيال)","fr":"MERGUEZ (SPÉCIAL)","price":750,"img":"","ingredients":"خبز فاهيتاس، مرقاز (سباسيال) متبل، فلفل حلو وبصل مشوي، جبن ذائب، صوص مكسيكان","available":true,"branchAvailability":{}},{"id":150,"cat":"fajitas","ar":"فاهيتاس كبدة","fr":"KEBDA","price":650,"img":"","ingredients":"خبز فاهيتاس، كبدة متبل، فلفل حلو وبصل مشوي، جبن ذائب، صوص مكسيكان","available":true,"branchAvailability":{}},{"id":151,"cat":"fajitas","ar":"فاهيتاس مكسيكان","fr":"MEXICAIN","price":650,"img":"","ingredients":"خبز فاهيتاس، مكسيكان متبل، فلفل حلو وبصل مشوي، جبن ذائب، صوص مكسيكان","available":true,"branchAvailability":{}},{"id":152,"cat":"fajitas","ar":"فاهيتاس دجاج ماريني","fr":"POULET MARINÉ","price":650,"img":"","ingredients":"خبز فاهيتاس، دجاج ماريني متبل، فلفل حلو وبصل مشوي، جبن ذائب، صوص مكسيكان","available":true,"branchAvailability":{}},{"id":153,"cat":"fajitas","ar":"فاهيتاس ميكس لحوم","fr":"MIXTE VIANDE","price":650,"img":"","ingredients":"خبز فاهيتاس، ميكس لحوم متبل، فلفل حلو وبصل مشوي، جبن ذائب، صوص مكسيكان","available":true,"branchAvailability":{}},{"id":154,"cat":"fajitas","ar":"فاهيتاس 3 أجبان","fr":"3 FROMAGES","price":850,"img":"","ingredients":"خبز فاهيتاس، 3 أجبان متبل، فلفل حلو وبصل مشوي، جبن ذائب، صوص مكسيكان","available":true,"branchAvailability":{}},{"id":155,"cat":"fajitas","ar":"فاهيتاس 5 أجبان","fr":"5 FROMAGES","price":1150,"img":"","ingredients":"خبز فاهيتاس، 5 أجبان متبل، فلفل حلو وبصل مشوي، جبن ذائب، صوص مكسيكان","available":true,"branchAvailability":{}},{"id":156,"cat":"fajitas","ar":"فاهيتاس إكسترا","fr":"EXTRA","price":1250,"img":"","ingredients":"خبز فاهيتاس، إكسترا متبل، فلفل حلو وبصل مشوي، جبن ذائب، صوص مكسيكان","available":true,"branchAvailability":{}},{"id":157,"cat":"galette","ar":"غاليت دجاج","fr":"POULET","price":350,"img":"","ingredients":"عجينة غاليت طرية، دجاج، بطاطا مقلية، جبن ذائب، سلطة، صوص خاصة","available":true,"branchAvailability":{}},{"id":158,"cat":"galette","ar":"غاليت لحم مفروم","fr":"VIANDE HACHÉE","price":400,"img":"","ingredients":"عجينة غاليت طرية، لحم مفروم، بطاطا مقلية، جبن ذائب، سلطة، صوص خاصة","available":true,"branchAvailability":{}},{"id":159,"cat":"galette","ar":"غاليت كبدة","fr":"KEBDA","price":400,"img":"","ingredients":"عجينة غاليت طرية، كبدة، بطاطا مقلية، جبن ذائب، سلطة، صوص خاصة","available":true,"branchAvailability":{}},{"id":160,"cat":"galette","ar":"غاليت مرقاز (سباسيال)","fr":"MERGUEZ (SPÉCIAL)","price":450,"img":"","ingredients":"عجينة غاليت طرية، مرقاز (سباسيال)، بطاطا مقلية، جبن ذائب، سلطة، صوص خاصة","available":true,"branchAvailability":{}},{"id":161,"cat":"galette","ar":"غاليت ميكس لحوم","fr":"MIXTE VIANDE","price":400,"img":"","ingredients":"عجينة غاليت طرية، ميكس لحوم، بطاطا مقلية، جبن ذائب، سلطة، صوص خاصة","available":true,"branchAvailability":{}},{"id":162,"cat":"galette","ar":"غاليت دجاج ماريني","fr":"POULET MARINÉ","price":400,"img":"","ingredients":"عجينة غاليت طرية، دجاج ماريني، بطاطا مقلية، جبن ذائب، سلطة، صوص خاصة","available":true,"branchAvailability":{}},{"id":163,"cat":"galette","ar":"غاليت مكسيكان","fr":"MEXICAIN","price":400,"img":"","ingredients":"عجينة غاليت طرية، مكسيكان، بطاطا مقلية، جبن ذائب، سلطة، صوص خاصة","available":true,"branchAvailability":{}},{"id":164,"cat":"galette","ar":"غاليت سباسيال","fr":"SPÉCIAL","price":500,"img":"","ingredients":"عجينة غاليت طرية، سباسيال، بطاطا مقلية، جبن ذائب، سلطة، صوص خاصة","available":true,"branchAvailability":{}},{"id":165,"cat":"salade","ar":"سلطة طازجة","fr":"SALADE FRAÎCHE","price":250,"img":"","ingredients":"خس طازج، طماطم كرزية، خيار، ذرة، زيتون، طازجة، تتبيلة ليمون وزيت زيتون","available":true,"branchAvailability":{}},{"id":166,"cat":"salade","ar":"سلطة دجاج","fr":"CHICKEN SALAD","price":350,"img":"","ingredients":"خس طازج، طماطم كرزية، خيار، ذرة، زيتون، دجاج، تتبيلة ليمون وزيت زيتون","available":true,"branchAvailability":{}},{"id":167,"cat":"salade","ar":"سلطة تونة","fr":"SALADE DE THON","price":400,"img":"","ingredients":"خس طازج، طماطم كرزية، خيار، ذرة، زيتون، تونة، تتبيلة ليمون وزيت زيتون","available":true,"branchAvailability":{}},{"id":168,"cat":"salade","ar":"سلطة سيزار","fr":"SALADE CÉSAR","price":500,"img":"","ingredients":"خس طازج، طماطم كرزية، خيار، ذرة، زيتون، سيزار، تتبيلة ليمون وزيت زيتون","available":true,"branchAvailability":{}},{"id":169,"cat":"cheese_fries","ar":"تشيز فرايز كلاسيك","fr":"CLASSIC","price":400,"img":"","ingredients":"بطاطا مقلية ذهبية، كلاسيك، طبقة سخية من صوص الشيدر والجبن الذائب","available":true,"branchAvailability":{}},{"id":170,"cat":"cheese_fries","ar":"تشيز فرايز غرويار","fr":"GRUYÈRE","price":600,"img":"","ingredients":"بطاطا مقلية ذهبية، غرويار، طبقة سخية من صوص الشيدر والجبن الذائب","available":true,"branchAvailability":{}},{"id":171,"cat":"cheese_fries","ar":"تشيز فرايز جبن أحمر","fr":"ROUGE","price":600,"img":"","ingredients":"بطاطا مقلية ذهبية، جبن أحمر، طبقة سخية من صوص الشيدر والجبن الذائب","available":true,"branchAvailability":{}},{"id":172,"cat":"cheese_fries","ar":"تشيز فرايز غودا","fr":"GOUDA","price":600,"img":"","ingredients":"بطاطا مقلية ذهبية، غودا، طبقة سخية من صوص الشيدر والجبن الذائب","available":true,"branchAvailability":{}},{"id":173,"cat":"cheese_fries","ar":"تشيز فرايز كاممبير","fr":"CAMEMBERT","price":500,"img":"","ingredients":"بطاطا مقلية ذهبية، كاممبير، طبقة سخية من صوص الشيدر والجبن الذائب","available":true,"branchAvailability":{}},{"id":174,"cat":"cheese_fries","ar":"تشيز فرايز ميكس أجبان","fr":"MIXTE FROMAGE","price":650,"img":"","ingredients":"بطاطا مقلية ذهبية، ميكس أجبان، طبقة سخية من صوص الشيدر والجبن الذائب","available":true,"branchAvailability":{}},{"id":175,"cat":"cheese_fries","ar":"تشيز فرايز 3 أجبان","fr":"3 FROMAGES","price":900,"img":"","ingredients":"بطاطا مقلية ذهبية، 3 أجبان، طبقة سخية من صوص الشيدر والجبن الذائب","available":true,"branchAvailability":{}},{"id":176,"cat":"cheese_fries","ar":"تشيز فرايز 5 أجبان","fr":"5 FROMAGES","price":1100,"img":"","ingredients":"بطاطا مقلية ذهبية، 5 أجبان، طبقة سخية من صوص الشيدر والجبن الذائب","available":true,"branchAvailability":{}},{"id":177,"cat":"cheese_fries","ar":"تشيز فرايز سباسيال","fr":"SPÉCIAL","price":750,"img":"","ingredients":"بطاطا مقلية ذهبية، سباسيال، طبقة سخية من صوص الشيدر والجبن الذائب","available":true,"branchAvailability":{}},{"id":178,"cat":"gratin","ar":"غراتان دجاج","fr":"POULET","price":600,"img":"","ingredients":"بطاطا مقلية، دجاج، كريمة طبخ، صوص جبن، طبقة موزاريلا محمّرة في الفرن","available":true,"branchAvailability":{}},{"id":179,"cat":"gratin","ar":"غراتان لحم مفروم","fr":"VIANDE HACHÉE","price":650,"img":"","ingredients":"بطاطا مقلية، لحم مفروم، كريمة طبخ، صوص جبن، طبقة موزاريلا محمّرة في الفرن","available":true,"branchAvailability":{}},{"id":180,"cat":"gratin","ar":"غراتان دجاج مفروم","fr":"POULET HACHÉ","price":650,"img":"","ingredients":"بطاطا مقلية، دجاج مفروم، كريمة طبخ، صوص جبن، طبقة موزاريلا محمّرة في الفرن","available":true,"branchAvailability":{}},{"id":181,"cat":"gratin","ar":"غراتان مرقاز (سباسيال)","fr":"MERGUEZ (SPÉCIAL)","price":700,"img":"","ingredients":"بطاطا مقلية، مرقاز (سباسيال)، كريمة طبخ، صوص جبن، طبقة موزاريلا محمّرة في الفرن","available":true,"branchAvailability":{}},{"id":182,"cat":"gratin","ar":"غراتان كبدة","fr":"KEBDA","price":700,"img":"","ingredients":"بطاطا مقلية، كبدة، كريمة طبخ، صوص جبن، طبقة موزاريلا محمّرة في الفرن","available":true,"branchAvailability":{}},{"id":183,"cat":"gratin","ar":"غراتان دجاج ماريني","fr":"POULET MARINÉ","price":650,"img":"","ingredients":"بطاطا مقلية، دجاج ماريني، كريمة طبخ، صوص جبن، طبقة موزاريلا محمّرة في الفرن","available":true,"branchAvailability":{}},{"id":184,"cat":"gratin","ar":"غراتان 3 أجبان","fr":"3 FROMAGES","price":900,"img":"","ingredients":"بطاطا مقلية، 3 أجبان، كريمة طبخ، صوص جبن، طبقة موزاريلا محمّرة في الفرن","available":true,"branchAvailability":{}},{"id":185,"cat":"gratin","ar":"غراتان كريسبي","fr":"CRESPY","price":650,"img":"","ingredients":"بطاطا مقلية، كريسبي، كريمة طبخ، صوص جبن، طبقة موزاريلا محمّرة في الفرن","available":true,"branchAvailability":{}},{"id":186,"cat":"gratin","ar":"غراتان كوردون بلو","fr":"CORDON BLEU","price":850,"img":"","ingredients":"بطاطا مقلية، كوردون بلو، كريمة طبخ، صوص جبن، طبقة موزاريلا محمّرة في الفرن","available":true,"branchAvailability":{}},{"id":187,"cat":"gratin","ar":"غراتان ناغتس","fr":"NUGGETS","price":800,"img":"","ingredients":"بطاطا مقلية، ناغتس، كريمة طبخ، صوص جبن، طبقة موزاريلا محمّرة في الفرن","available":true,"branchAvailability":{}},{"id":188,"cat":"gratin","ar":"غراتان 5 أجبان","fr":"5 FROMAGES","price":1200,"img":"","ingredients":"بطاطا مقلية، 5 أجبان، كريمة طبخ، صوص جبن، طبقة موزاريلا محمّرة في الفرن","available":true,"branchAvailability":{}},{"id":189,"cat":"gratin","ar":"غراتان سباسيال","fr":"SPÉCIAL","price":900,"img":"","ingredients":"بطاطا مقلية، سباسيال، كريمة طبخ، صوص جبن، طبقة موزاريلا محمّرة في الفرن","available":true,"branchAvailability":{}},{"id":190,"cat":"gratin","ar":"غراتان ميكس لحوم","fr":"MIXTE VIANDE","price":700,"img":"","ingredients":"بطاطا مقلية، ميكس لحوم، كريمة طبخ، صوص جبن، طبقة موزاريلا محمّرة في الفرن","available":true,"branchAvailability":{}},{"id":191,"cat":"panuzzo","ar":"بانوزو دجاج","fr":"POULET","price":600,"img":"","ingredients":"عجينة بيتزا مخبوزة طازجة، دجاج، جبن موزاريلا، طماطم، خس، صوص إيطالية","available":true,"branchAvailability":{}},{"id":192,"cat":"panuzzo","ar":"بانوزو لحم مفروم","fr":"VIANDE HACHÉE","price":650,"img":"","ingredients":"عجينة بيتزا مخبوزة طازجة، لحم مفروم، جبن موزاريلا، طماطم، خس، صوص إيطالية","available":true,"branchAvailability":{}},{"id":193,"cat":"panuzzo","ar":"بانوزو مرقاز (سباسيال)","fr":"MERGUEZ (SPÉCIAL)","price":650,"img":"","ingredients":"عجينة بيتزا مخبوزة طازجة، مرقاز (سباسيال)، جبن موزاريلا، طماطم، خس، صوص إيطالية","available":true,"branchAvailability":{}},{"id":194,"cat":"panuzzo","ar":"بانوزو دجاج ماريني","fr":"POULET MARINÉ","price":650,"img":"","ingredients":"عجينة بيتزا مخبوزة طازجة، دجاج ماريني، جبن موزاريلا، طماطم، خس، صوص إيطالية","available":true,"branchAvailability":{}},{"id":195,"cat":"panuzzo","ar":"بانوزو ميكس لحوم","fr":"MIXTE VIANDE","price":650,"img":"","ingredients":"عجينة بيتزا مخبوزة طازجة، ميكس لحوم، جبن موزاريلا، طماطم، خس، صوص إيطالية","available":true,"branchAvailability":{}},{"id":196,"cat":"panuzzo","ar":"بانوزو 3 أجبان","fr":"3 FROMAGES","price":800,"img":"","ingredients":"عجينة بيتزا مخبوزة طازجة، 3 أجبان، جبن موزاريلا، طماطم، خس، صوص إيطالية","available":true,"branchAvailability":{}},{"id":197,"cat":"panuzzo","ar":"بانوزو 5 أجبان","fr":"5 FROMAGES","price":1100,"img":"","ingredients":"عجينة بيتزا مخبوزة طازجة، 5 أجبان، جبن موزاريلا، طماطم، خس، صوص إيطالية","available":true,"branchAvailability":{}},{"id":198,"cat":"panuzzo","ar":"بانوزو إكسترا تشيز","fr":"EXTRA CHEESE","price":1300,"img":"","ingredients":"عجينة بيتزا مخبوزة طازجة، إكسترا تشيز، جبن موزاريلا، طماطم، خس، صوص إيطالية","available":true,"branchAvailability":{}},{"id":199,"cat":"panuzzo","ar":"بانوزو الشاف","fr":"PANUZZO DU CHEF","price":1500,"img":"","ingredients":"عجينة بيتزا مخبوزة طازجة، الشاف، جبن موزاريلا، طماطم، خس، صوص إيطالية","available":true,"branchAvailability":{}},{"id":200,"cat":"tasty_crousty","ar":"تايستي كروستي سويت صوص","fr":"SWEET SAUCE","price":650,"img":"","ingredients":"قطع دجاج مقرمشة (سويت صوص)، بطاطا مقلية، جبن ذائب، صوص تايستي كروستي","available":true,"branchAvailability":{}},{"id":201,"cat":"tasty_crousty","ar":"تايستي كروستي سبايسي صوص","fr":"SPICY SAUCE","price":650,"img":"","ingredients":"قطع دجاج مقرمشة (سبايسي صوص)، بطاطا مقلية، جبن ذائب، صوص تايستي كروستي","available":true,"branchAvailability":{}},{"id":202,"cat":"tasty_crousty","ar":"تايستي كروستي ميكس صوص","fr":"MIXTE SAUCE","price":750,"img":"","ingredients":"قطع دجاج مقرمشة (ميكس صوص)، بطاطا مقلية، جبن ذائب، صوص تايستي كروستي","available":true,"branchAvailability":{}},{"id":203,"cat":"tasty_crousty","ar":"تايستي كروستي سباسيال","fr":"SPÉCIAL","price":900,"img":"","ingredients":"قطع دجاج مقرمشة (سباسيال)، بطاطا مقلية، جبن ذائب، صوص تايستي كروستي","available":true,"branchAvailability":{}},{"id":204,"cat":"crespy_fromage","ar":"كريسبي غرويار (4 قطع)","fr":"CRESPY GRUYÈRE ×4","price":650,"img":"","ingredients":"دجاج كريسبي مقرمش، كريسبي غرويار (4 قطع)، بطاطا مقلية، صوص جبن غنية ومتعددة الأجبان","available":true,"branchAvailability":{}},{"id":205,"cat":"crespy_fromage","ar":"كريسبي كاممبير (4 قطع)","fr":"CRESPY CAMEMBERT ×4","price":600,"img":"","ingredients":"دجاج كريسبي مقرمش، كريسبي كاممبير (4 قطع)، بطاطا مقلية، صوص جبن غنية ومتعددة الأجبان","available":true,"branchAvailability":{}},{"id":206,"cat":"crespy_fromage","ar":"كريسبي غودا (4 قطع)","fr":"CRESPY GOUDA ×4","price":650,"img":"","ingredients":"دجاج كريسبي مقرمش، كريسبي غودا (4 قطع)، بطاطا مقلية، صوص جبن غنية ومتعددة الأجبان","available":true,"branchAvailability":{}},{"id":207,"cat":"crespy_fromage","ar":"كريسبي جبن أحمر (4 قطع)","fr":"CRESPY ROUGE ×4","price":650,"img":"","ingredients":"دجاج كريسبي مقرمش، كريسبي جبن أحمر (4 قطع)، بطاطا مقلية، صوص جبن غنية ومتعددة الأجبان","available":true,"branchAvailability":{}},{"id":208,"cat":"crespy_fromage","ar":"كريسبي شيدر (4 قطع)","fr":"CRESPY CHEDDAR ×4","price":600,"img":"","ingredients":"دجاج كريسبي مقرمش، كريسبي شيدر (4 قطع)، بطاطا مقلية، صوص جبن غنية ومتعددة الأجبان","available":true,"branchAvailability":{}},{"id":209,"cat":"crespy_fromage","ar":"كريسبي ميكس أجبان (6 قطع)","fr":"CRESPY MIXTE CHEESE ×6","price":850,"img":"","ingredients":"دجاج كريسبي مقرمش، كريسبي ميكس أجبان (6 قطع)، بطاطا مقلية، صوص جبن غنية ومتعددة الأجبان","available":true,"branchAvailability":{}},{"id":210,"cat":"crespy_fromage","ar":"كريسبي دبل ميكس (10 قطع)","fr":"CRESPY DOUBLE MIXTE ×10","price":1000,"img":"","ingredients":"دجاج كريسبي مقرمش، كريسبي دبل ميكس (10 قطع)، بطاطا مقلية، صوص جبن غنية ومتعددة الأجبان","available":true,"branchAvailability":{}},{"id":211,"cat":"crespy_chicken","ar":"تشيكن تندرز","fr":"CHICKEN TENDERS","price":600,"img":"","ingredients":"قطع دجاج كريسبي متبلة ومقرمشة (تشيكن تندرز)، بطاطا مقلية، صوصات أشكيم","available":true,"branchAvailability":{}},{"id":212,"cat":"crespy_chicken","ar":"أفخاذ دجاج كريسبي","fr":"CHICKEN LEGS","price":700,"img":"","ingredients":"قطع دجاج كريسبي متبلة ومقرمشة (أفخاذ دجاج كريسبي)، بطاطا مقلية، صوصات أشكيم","available":true,"branchAvailability":{}},{"id":213,"cat":"crespy_chicken","ar":"أجنحة دجاج كريسبي","fr":"CHICKEN WINGS","price":700,"img":"","ingredients":"قطع دجاج كريسبي متبلة ومقرمشة (أجنحة دجاج كريسبي)، بطاطا مقلية، صوصات أشكيم","available":true,"branchAvailability":{}},{"id":214,"cat":"crespy_chicken","ar":"ناغتس دجاج","fr":"NUGGETS DE POULET","price":750,"img":"","ingredients":"قطع دجاج كريسبي متبلة ومقرمشة (ناغتس دجاج)، بطاطا مقلية، صوصات أشكيم","available":true,"branchAvailability":{}},{"id":215,"cat":"crespy_chicken","ar":"كوردون بلو","fr":"CORDON BLEU","price":850,"img":"","ingredients":"قطع دجاج كريسبي متبلة ومقرمشة (كوردون بلو)، بطاطا مقلية، صوصات أشكيم","available":true,"branchAvailability":{}},{"id":216,"cat":"crespy_chicken","ar":"كريسبي بوكس (شخصين)","fr":"CRESPY BOX (2 PERSONNES)","price":1500,"img":"","ingredients":"قطع دجاج كريسبي متبلة ومقرمشة (كريسبي بوكس (شخصين))، بطاطا مقلية، صوصات أشكيم","available":true,"branchAvailability":{}},{"id":217,"cat":"crespy_chicken","ar":"سباسيال كريسبي بوكس عائلي (4 أشخاص)","fr":"SPÉCIAL CRESPY BOX (FAMILIAL 4 PERSONNES)","price":3000,"img":"","ingredients":"قطع دجاج كريسبي متبلة ومقرمشة (سباسيال كريسبي بوكس عائلي (4 أشخاص))، بطاطا مقلية، صوصات أشكيم","available":true,"branchAvailability":{}},{"id":218,"cat":"pizza_rouge","ar":"بيتزا مارغريتا","fr":"MARGUERITE","price":350,"img":"","ingredients":"عجينة بيتزا إيطالية خفيفة، صوص طماطم، مارغريتا، جبن موزاريلا، زيتون أسود وأعشاب","available":true,"branchAvailability":{}},{"id":219,"cat":"pizza_rouge","ar":"بيتزا صوص روج دجاج","fr":"POULET","price":500,"img":"","ingredients":"عجينة بيتزا إيطالية خفيفة، صوص طماطم، دجاج، جبن موزاريلا، زيتون أسود وأعشاب","available":true,"branchAvailability":{}},{"id":220,"cat":"pizza_rouge","ar":"بيتزا صوص روج لحم مفروم","fr":"VIANDE HACHÉE","price":600,"img":"","ingredients":"عجينة بيتزا إيطالية خفيفة، صوص طماطم، لحم مفروم، جبن موزاريلا، زيتون أسود وأعشاب","available":true,"branchAvailability":{}},{"id":221,"cat":"pizza_rouge","ar":"بيتزا صوص روج مرقاز (سباسيال)","fr":"MERGUEZ (SPÉCIAL)","price":600,"img":"","ingredients":"عجينة بيتزا إيطالية خفيفة، صوص طماطم، مرقاز (سباسيال)، جبن موزاريلا، زيتون أسود وأعشاب","available":true,"branchAvailability":{}},{"id":222,"cat":"pizza_rouge","ar":"بيتزا خضار","fr":"VÉGÉTARIENNE","price":500,"img":"","ingredients":"عجينة بيتزا إيطالية خفيفة، صوص طماطم، خضار، جبن موزاريلا، زيتون أسود وأعشاب","available":true,"branchAvailability":{}},{"id":223,"cat":"pizza_rouge","ar":"بيتزا نابوليتان","fr":"NAPOLITAINE","price":550,"img":"","ingredients":"عجينة بيتزا إيطالية خفيفة، صوص طماطم، نابوليتان، جبن موزاريلا، زيتون أسود وأعشاب","available":true,"branchAvailability":{}},{"id":224,"cat":"pizza_rouge","ar":"بيتزا صوص روج تونة","fr":"THON","price":500,"img":"","ingredients":"عجينة بيتزا إيطالية خفيفة، صوص طماطم، تونة، جبن موزاريلا، زيتون أسود وأعشاب","available":true,"branchAvailability":{}},{"id":225,"cat":"pizza_rouge","ar":"بيتزا صوص روج جبنين","fr":"2 FROMAGES","price":750,"img":"","ingredients":"عجينة بيتزا إيطالية خفيفة، صوص طماطم، جبنين، جبن موزاريلا، زيتون أسود وأعشاب","available":true,"branchAvailability":{}},{"id":226,"cat":"pizza_rouge","ar":"بيتزا صوص روج 5 أجبان","fr":"5 FROMAGES","price":950,"img":"","ingredients":"عجينة بيتزا إيطالية خفيفة، صوص طماطم، 5 أجبان، جبن موزاريلا، زيتون أسود وأعشاب","available":true,"branchAvailability":{}},{"id":227,"cat":"pizza_rouge","ar":"بيتزا 4 فصول","fr":"4 SAISONS","price":1000,"img":"","ingredients":"عجينة بيتزا إيطالية خفيفة، صوص طماطم، 4 فصول، جبن موزاريلا، زيتون أسود وأعشاب","available":true,"branchAvailability":{}},{"id":228,"cat":"pizza_rouge","ar":"بيتزا فواكه البحر","fr":"FRUIT DE MER","price":1300,"img":"","ingredients":"عجينة بيتزا إيطالية خفيفة، صوص طماطم، فواكه البحر، جبن موزاريلا، زيتون أسود وأعشاب","available":true,"branchAvailability":{}},{"id":229,"cat":"pizza_rouge","ar":"بيتزا الشاف","fr":"PIZZA DU CHEF","price":1200,"img":"","ingredients":"عجينة بيتزا إيطالية خفيفة، صوص طماطم، الشاف، جبن موزاريلا، زيتون أسود وأعشاب","available":true,"branchAvailability":{}},{"id":230,"cat":"pizza_blanche","ar":"بيتزا صوص بلونش دجاج","fr":"POULET","price":600,"img":"","ingredients":"عجينة بيتزا خفيفة، كريمة بيضاء، دجاج، جبن موزاريلا ذائب، فطر أو زيتون حسب الاختيار","available":true,"branchAvailability":{}},{"id":231,"cat":"pizza_blanche","ar":"بيتزا صوص بلونش لحم مفروم","fr":"VIANDE HACHÉE","price":650,"img":"","ingredients":"عجينة بيتزا خفيفة، كريمة بيضاء، لحم مفروم، جبن موزاريلا ذائب، فطر أو زيتون حسب الاختيار","available":true,"branchAvailability":{}},{"id":232,"cat":"pizza_blanche","ar":"بيتزا صوص بلونش مرقاز (سباسيال)","fr":"MERGUEZ (SPÉCIAL)","price":600,"img":"","ingredients":"عجينة بيتزا خفيفة، كريمة بيضاء، مرقاز (سباسيال)، جبن موزاريلا ذائب، فطر أو زيتون حسب الاختيار","available":true,"branchAvailability":{}},{"id":233,"cat":"pizza_blanche","ar":"بيتزا بيضاء خضار","fr":"VÉGÉTARIENNE","price":500,"img":"","ingredients":"عجينة بيتزا خفيفة، كريمة بيضاء، بيضاء خضار، جبن موزاريلا ذائب، فطر أو زيتون حسب الاختيار","available":true,"branchAvailability":{}},{"id":234,"cat":"pizza_blanche","ar":"بيتزا صوص بلونش 3 أجبان","fr":"3 FROMAGES","price":800,"img":"","ingredients":"عجينة بيتزا خفيفة، كريمة بيضاء، 3 أجبان، جبن موزاريلا ذائب، فطر أو زيتون حسب الاختيار","available":true,"branchAvailability":{}},{"id":235,"cat":"pizza_blanche","ar":"بيتزا صوص بلونش 4 أجبان","fr":"4 FROMAGES","price":1050,"img":"","ingredients":"عجينة بيتزا خفيفة، كريمة بيضاء، 4 أجبان، جبن موزاريلا ذائب، فطر أو زيتون حسب الاختيار","available":true,"branchAvailability":{}},{"id":236,"cat":"pizza_blanche","ar":"بيتزا صوص بلونش 5 أجبان","fr":"5 FROMAGES","price":1250,"img":"","ingredients":"عجينة بيتزا خفيفة، كريمة بيضاء، 5 أجبان، جبن موزاريلا ذائب، فطر أو زيتون حسب الاختيار","available":true,"branchAvailability":{}},{"id":237,"cat":"pizza_blanche","ar":"بيتزا بيضاء 4 فصول","fr":"4 SAISONS","price":1150,"img":"","ingredients":"عجينة بيتزا خفيفة، كريمة بيضاء، بيضاء 4 فصول، جبن موزاريلا ذائب، فطر أو زيتون حسب الاختيار","available":true,"branchAvailability":{}},{"id":238,"cat":"pizza_blanche","ar":"بيتزا بيضاء فواكه البحر","fr":"FRUIT DE MER","price":1350,"img":"","ingredients":"عجينة بيتزا خفيفة، كريمة بيضاء، بيضاء فواكه البحر، جبن موزاريلا ذائب، فطر أو زيتون حسب الاختيار","available":true,"branchAvailability":{}},{"id":239,"cat":"pizza_blanche","ar":"بيتزا بيضاء الشاف","fr":"PIZZA DU CHEF","price":1050,"img":"","ingredients":"عجينة بيتزا خفيفة، كريمة بيضاء، بيضاء الشاف، جبن موزاريلا ذائب، فطر أو زيتون حسب الاختيار","available":true,"branchAvailability":{}},{"id":240,"cat":"pizza_blanche","ar":"بيتزا بيضاء بالفطر","fr":"CHAMPIGNONS","price":650,"img":"","ingredients":"عجينة بيتزا خفيفة، كريمة بيضاء، بيضاء بالفطر، جبن موزاريلا ذائب، فطر أو زيتون حسب الاختيار","available":true,"branchAvailability":{}},{"id":241,"cat":"souffle","ar":"سوفلي دجاج","fr":"POULET","price":500,"img":"","ingredients":"عجينة سوفلي مخبوزة ذهبية، دجاج، جبن موزاريلا ذائب، صوص طماطم أو كريمة","available":true,"branchAvailability":{}},{"id":242,"cat":"souffle","ar":"سوفلي لحم مفروم","fr":"VIANDE HACHÉE","price":550,"img":"","ingredients":"عجينة سوفلي مخبوزة ذهبية، لحم مفروم، جبن موزاريلا ذائب، صوص طماطم أو كريمة","available":true,"branchAvailability":{}},{"id":243,"cat":"souffle","ar":"سوفلي مرقاز (سباسيال)","fr":"MERGUEZ (SPÉCIAL)","price":600,"img":"","ingredients":"عجينة سوفلي مخبوزة ذهبية، مرقاز (سباسيال)، جبن موزاريلا ذائب، صوص طماطم أو كريمة","available":true,"branchAvailability":{}},{"id":244,"cat":"souffle","ar":"سوفلي كبدة","fr":"KEBDA","price":600,"img":"","ingredients":"عجينة سوفلي مخبوزة ذهبية، كبدة، جبن موزاريلا ذائب، صوص طماطم أو كريمة","available":true,"branchAvailability":{}},{"id":245,"cat":"souffle","ar":"سوفلي دجاج ماريني","fr":"POULET MARINÉ","price":600,"img":"","ingredients":"عجينة سوفلي مخبوزة ذهبية، دجاج ماريني، جبن موزاريلا ذائب، صوص طماطم أو كريمة","available":true,"branchAvailability":{}},{"id":246,"cat":"souffle","ar":"سوفلي ميكس لحوم","fr":"MIXTE VIANDE","price":600,"img":"","ingredients":"عجينة سوفلي مخبوزة ذهبية، ميكس لحوم، جبن موزاريلا ذائب، صوص طماطم أو كريمة","available":true,"branchAvailability":{}},{"id":247,"cat":"souffle","ar":"سوفلي 3 أجبان","fr":"3 FROMAGES","price":750,"img":"","ingredients":"عجينة سوفلي مخبوزة ذهبية، 3 أجبان، جبن موزاريلا ذائب، صوص طماطم أو كريمة","available":true,"branchAvailability":{}},{"id":248,"cat":"souffle","ar":"سوفلي 5 أجبان","fr":"5 FROMAGES","price":1000,"img":"","ingredients":"عجينة سوفلي مخبوزة ذهبية، 5 أجبان، جبن موزاريلا ذائب، صوص طماطم أو كريمة","available":true,"branchAvailability":{}},{"id":249,"cat":"souffle","ar":"سوفلي إكسترا تشيز","fr":"EXTRA CHEESE","price":1200,"img":"","ingredients":"عجينة سوفلي مخبوزة ذهبية، إكسترا تشيز، جبن موزاريلا ذائب، صوص طماطم أو كريمة","available":true,"branchAvailability":{}},{"id":250,"cat":"makloub","ar":"مقلوب دجاج","fr":"POULET","price":400,"img":"","ingredients":"عجينة مقلوب محشوة ومحمّرة، دجاج، جبن ذائب، بطاطا مقلية، سلطة وصوص","available":true,"branchAvailability":{}},{"id":251,"cat":"makloub","ar":"مقلوب لحم مفروم","fr":"VIANDE HACHÉE","price":450,"img":"","ingredients":"عجينة مقلوب محشوة ومحمّرة، لحم مفروم، جبن ذائب، بطاطا مقلية، سلطة وصوص","available":true,"branchAvailability":{}},{"id":252,"cat":"makloub","ar":"مقلوب مرقاز (سباسيال)","fr":"MERGUEZ (SPÉCIAL)","price":550,"img":"","ingredients":"عجينة مقلوب محشوة ومحمّرة، مرقاز (سباسيال)، جبن ذائب، بطاطا مقلية، سلطة وصوص","available":true,"branchAvailability":{}},{"id":253,"cat":"makloub","ar":"مقلوب كبدة","fr":"KEBDA","price":450,"img":"","ingredients":"عجينة مقلوب محشوة ومحمّرة، كبدة، جبن ذائب، بطاطا مقلية، سلطة وصوص","available":true,"branchAvailability":{}},{"id":254,"cat":"makloub","ar":"مقلوب مكسيكان","fr":"MEXICAIN","price":450,"img":"","ingredients":"عجينة مقلوب محشوة ومحمّرة، مكسيكان، جبن ذائب، بطاطا مقلية، سلطة وصوص","available":true,"branchAvailability":{}},{"id":255,"cat":"makloub","ar":"مقلوب ميكس لحوم","fr":"MIXTE VIANDE","price":500,"img":"","ingredients":"عجينة مقلوب محشوة ومحمّرة، ميكس لحوم، جبن ذائب، بطاطا مقلية، سلطة وصوص","available":true,"branchAvailability":{}},{"id":256,"cat":"makloub","ar":"مقلوب 3 أجبان","fr":"3 FROMAGES","price":750,"img":"","ingredients":"عجينة مقلوب محشوة ومحمّرة، 3 أجبان، جبن ذائب، بطاطا مقلية، سلطة وصوص","available":true,"branchAvailability":{}},{"id":257,"cat":"makloub","ar":"مقلوب 5 أجبان","fr":"5 FROMAGES","price":900,"img":"","ingredients":"عجينة مقلوب محشوة ومحمّرة، 5 أجبان، جبن ذائب، بطاطا مقلية، سلطة وصوص","available":true,"branchAvailability":{}},{"id":258,"cat":"makloub","ar":"مقلوب سباسيال","fr":"SPÉCIAL","price":1000,"img":"","ingredients":"عجينة مقلوب محشوة ومحمّرة، سباسيال، جبن ذائب، بطاطا مقلية، سلطة وصوص","available":true,"branchAvailability":{}},{"id":259,"cat":"frites","ar":"صحن فريت صغير (S)","fr":"BARQUETTE (S)","price":100,"img":"","ingredients":"بطاطا طازجة مقلية ذهبية (صحن فريت صغير (S)) مع رشة ملح خفيفة","available":true,"branchAvailability":{}},{"id":260,"cat":"frites","ar":"صحن فريت متوسط (M)","fr":"BARQUETTE (M)","price":150,"img":"","ingredients":"بطاطا طازجة مقلية ذهبية (صحن فريت متوسط (M)) مع رشة ملح خفيفة","available":true,"branchAvailability":{}},{"id":261,"cat":"frites","ar":"صحن فريت كبير (G)","fr":"BARQUETTE (G)","price":200,"img":"","ingredients":"بطاطا طازجة مقلية ذهبية (صحن فريت كبير (G)) مع رشة ملح خفيفة","available":true,"branchAvailability":{}},{"id":262,"cat":"frites","ar":"صحن أشكيم فريت","fr":"ASKIM BARQUETTE","price":350,"img":"","ingredients":"بطاطا طازجة مقلية ذهبية (صحن أشكيم فريت) مع رشة ملح خفيفة","available":true,"branchAvailability":{}},{"id":263,"cat":"frites","ar":"صحن فريت سباسيال","fr":"SPÉCIAL BARQUETTE","price":450,"img":"","ingredients":"بطاطا طازجة مقلية ذهبية (صحن فريت سباسيال) مع رشة ملح خفيفة","available":true,"branchAvailability":{}},{"id":264,"cat":"supplements","ar":"إضافة غرويار","fr":"GRUYÈRE","price":200,"img":"","ingredients":"إضافة طازجة (إضافة غرويار) تُضاف مباشرة إلى وجبتك حسب الرغبة","available":true,"branchAvailability":{}},{"id":265,"cat":"supplements","ar":"إضافة غودا","fr":"GOUDA","price":200,"img":"","ingredients":"إضافة طازجة (إضافة غودا) تُضاف مباشرة إلى وجبتك حسب الرغبة","available":true,"branchAvailability":{}},{"id":266,"cat":"supplements","ar":"إضافة جبن أحمر","fr":"ROUGE","price":200,"img":"","ingredients":"إضافة طازجة (إضافة جبن أحمر) تُضاف مباشرة إلى وجبتك حسب الرغبة","available":true,"branchAvailability":{}},{"id":267,"cat":"supplements","ar":"إضافة كاممبير","fr":"CAMEMBERT","price":200,"img":"","ingredients":"إضافة طازجة (إضافة كاممبير) تُضاف مباشرة إلى وجبتك حسب الرغبة","available":true,"branchAvailability":{}},{"id":268,"cat":"supplements","ar":"إضافة شيدر","fr":"CHEDDAR","price":200,"img":"","ingredients":"إضافة طازجة (إضافة شيدر) تُضاف مباشرة إلى وجبتك حسب الرغبة","available":true,"branchAvailability":{}},{"id":269,"cat":"supplements","ar":"إضافة جبن الماعز","fr":"FROMAGE DE CHÈVRE","price":250,"img":"","ingredients":"إضافة طازجة (إضافة جبن الماعز) تُضاف مباشرة إلى وجبتك حسب الرغبة","available":true,"branchAvailability":{}},{"id":270,"cat":"supplements","ar":"إضافة موتزاريلا","fr":"MOZZARELLA","price":150,"img":"","ingredients":"إضافة طازجة (إضافة موتزاريلا) تُضاف مباشرة إلى وجبتك حسب الرغبة","available":true,"branchAvailability":{}},{"id":271,"cat":"supplements","ar":"إضافة بيضة","fr":"ŒUF","price":50,"img":"","ingredients":"إضافة طازجة (إضافة بيضة) تُضاف مباشرة إلى وجبتك حسب الرغبة","available":true,"branchAvailability":{}},{"id":272,"cat":"supplements","ar":"إضافة دجاج","fr":"POULET","price":200,"img":"","ingredients":"إضافة طازجة (إضافة دجاج) تُضاف مباشرة إلى وجبتك حسب الرغبة","available":true,"branchAvailability":{}},{"id":273,"cat":"supplements","ar":"إضافة لحم مفروم","fr":"VIANDE HACHÉE","price":250,"img":"","ingredients":"إضافة طازجة (إضافة لحم مفروم) تُضاف مباشرة إلى وجبتك حسب الرغبة","available":true,"branchAvailability":{}},{"id":274,"cat":"supplements","ar":"إضافة مرقاز","fr":"MERGUEZ","price":250,"img":"","ingredients":"إضافة طازجة (إضافة مرقاز) تُضاف مباشرة إلى وجبتك حسب الرغبة","available":true,"branchAvailability":{}},{"id":275,"cat":"supplements","ar":"إضافة كبدة","fr":"KEBDA","price":250,"img":"","ingredients":"إضافة طازجة (إضافة كبدة) تُضاف مباشرة إلى وجبتك حسب الرغبة","available":true,"branchAvailability":{}},{"id":276,"cat":"supplements","ar":"إضافة جبن أبيض","fr":"FROMAGE BLANC","price":50,"img":"","ingredients":"إضافة طازجة (إضافة جبن أبيض) تُضاف مباشرة إلى وجبتك حسب الرغبة","available":true,"branchAvailability":{}},{"id":277,"cat":"supplements","ar":"فريت منفصلة","fr":"FRITES SÉPARÉES","price":50,"img":"","ingredients":"إضافة طازجة (منفصلة) تُضاف مباشرة إلى وجبتك حسب الرغبة","available":true,"branchAvailability":{}},{"id":278,"cat":"sauces","ar":"صوص جزائرية","fr":"SAUCE ALGÉRIENNE","price":100,"img":"","ingredients":"صوص محضّرة بعناية (جزائرية) تقدم في علبة مرافقة للوجبة","available":true,"branchAvailability":{}},{"id":279,"cat":"sauces","ar":"صوص بريزيدون","fr":"SAUCE PRÉSIDENT","price":100,"img":"","ingredients":"صوص محضّرة بعناية (بريزيدون) تقدم في علبة مرافقة للوجبة","available":true,"branchAvailability":{}},{"id":280,"cat":"sauces","ar":"صوص بصل","fr":"SAUCE OIGNONS","price":100,"img":"","ingredients":"صوص محضّرة بعناية (بصل) تقدم في علبة مرافقة للوجبة","available":true,"branchAvailability":{}},{"id":281,"cat":"sauces","ar":"صوص برغر","fr":"SAUCE BURGER","price":100,"img":"","ingredients":"صوص محضّرة بعناية (برغر) تقدم في علبة مرافقة للوجبة","available":true,"branchAvailability":{}},{"id":282,"cat":"sauces","ar":"صوص باربيكيو","fr":"SAUCE BARBECUE","price":100,"img":"","ingredients":"صوص محضّرة بعناية (باربيكيو) تقدم في علبة مرافقة للوجبة","available":true,"branchAvailability":{}},{"id":283,"cat":"sauces","ar":"صوص فروماجار","fr":"SAUCE FROMAGÈRE","price":100,"img":"","ingredients":"صوص محضّرة بعناية (فروماجار) تقدم في علبة مرافقة للوجبة","available":true,"branchAvailability":{}},{"id":284,"cat":"sauces","ar":"صوص شيدر","fr":"SAUCE CHEDDAR","price":100,"img":"","ingredients":"صوص محضّرة بعناية (شيدر) تقدم في علبة مرافقة للوجبة","available":true,"branchAvailability":{}},{"id":285,"cat":"sauces","ar":"صوص كاممبير","fr":"SAUCE CAMEMBERT","price":150,"img":"","ingredients":"صوص محضّرة بعناية (كاممبير) تقدم في علبة مرافقة للوجبة","available":true,"branchAvailability":{}},{"id":286,"cat":"sauces","ar":"صوص غودا","fr":"SAUCE GOUDA","price":150,"img":"","ingredients":"صوص محضّرة بعناية (غودا) تقدم في علبة مرافقة للوجبة","available":true,"branchAvailability":{}},{"id":287,"cat":"sauces","ar":"صوص طازجة","fr":"SAUCE FRAÎCHE","price":100,"img":"","ingredients":"صوص محضّرة بعناية (طازجة) تقدم في علبة مرافقة للوجبة","available":true,"branchAvailability":{}},{"id":288,"cat":"sauces","ar":"أشكيم صوص","fr":"ASKIM SAUCE","price":200,"img":"","ingredients":"صوص محضّرة بعناية (أشكيم صوص) تقدم في علبة مرافقة للوجبة","available":true,"branchAvailability":{}},{"id":289,"cat":"sauces","ar":"صوص غرويار","fr":"SAUCE GRUYÈRE","price":150,"img":"","ingredients":"صوص محضّرة بعناية (غرويار) تقدم في علبة مرافقة للوجبة","available":true,"branchAvailability":{}},{"id":290,"cat":"drinks","ar":"كوكا كولا علبة 33cl","fr":"Coca-Cola Canette 33cl","price":100,"img":"","note":"حجم صغير 33cl بارد","volumeMl":330,"ingredients":"مشروب بارد ومنعش (كوكا كولا علبة 33cl) يقدم بحجم مناسب للطلب الفردي أو الثنائي (1 لتر فأقل)","available":true,"branchAvailability":{}},{"id":291,"cat":"drinks","ar":"كوكا كولا قارورة 1L","fr":"Coca-Cola Bouteille 1L","price":180,"img":"","note":"حجم 1 لتر فقط","volumeMl":1000,"ingredients":"مشروب بارد ومنعش (كوكا كولا قارورة 1L) يقدم بحجم مناسب للطلب الفردي أو الثنائي (1 لتر فأقل)","available":true,"branchAvailability":{}},{"id":292,"cat":"drinks","ar":"حمود بوعلام سيلكتو علبة 33cl","fr":"Hamoud Boualem Selecto 33cl","price":100,"img":"","note":"حجم صغير 33cl بارد","volumeMl":330,"ingredients":"مشروب بارد ومنعش (حمود بوعلام سيلكتو علبة 33cl) يقدم بحجم مناسب للطلب الفردي أو الثنائي (1 لتر فأقل)","available":true,"branchAvailability":{}},{"id":293,"cat":"drinks","ar":"حمود بوعلام سيلكتو قارورة 1L","fr":"Hamoud Boualem Selecto 1L","price":150,"img":"","note":"حجم 1 لتر فقط","volumeMl":1000,"ingredients":"مشروب بارد ومنعش (حمود بوعلام سيلكتو قارورة 1L) يقدم بحجم مناسب للطلب الفردي أو الثنائي (1 لتر فأقل)","available":true,"branchAvailability":{}},{"id":294,"cat":"drinks","ar":"حمود بوعلام أبيض علبة 33cl","fr":"Hamoud Boualem Blanche 33cl","price":100,"img":"","note":"حجم صغير 33cl بارد","volumeMl":330,"ingredients":"مشروب بارد ومنعش (حمود بوعلام أبيض علبة 33cl) يقدم بحجم مناسب للطلب الفردي أو الثنائي (1 لتر فأقل)","available":true,"branchAvailability":{}},{"id":295,"cat":"drinks","ar":"حمود بوعلام أبيض قارورة 1L","fr":"Hamoud Boualem Blanche 1L","price":150,"img":"","note":"حجم 1 لتر فقط","volumeMl":1000,"ingredients":"مشروب بارد ومنعش (حمود بوعلام أبيض قارورة 1L) يقدم بحجم مناسب للطلب الفردي أو الثنائي (1 لتر فأقل)","available":true,"branchAvailability":{}},{"id":296,"cat":"drinks","ar":"سبرايت علبة 33cl","fr":"Sprite Canette 33cl","price":100,"img":"","note":"حجم صغير 33cl بارد","volumeMl":330,"ingredients":"مشروب بارد ومنعش (سبرايت علبة 33cl) يقدم بحجم مناسب للطلب الفردي أو الثنائي (1 لتر فأقل)","available":true,"branchAvailability":{}},{"id":297,"cat":"drinks","ar":"سبرايت قارورة 1L","fr":"Sprite Bouteille 1L","price":180,"img":"","note":"حجم 1 لتر فقط","volumeMl":1000,"ingredients":"مشروب بارد ومنعش (سبرايت قارورة 1L) يقدم بحجم مناسب للطلب الفردي أو الثنائي (1 لتر فأقل)","available":true,"branchAvailability":{}},{"id":298,"cat":"drinks","ar":"ماء معدني إيفري 0.5L","fr":"Eau Minérale Ifri 0.5L","price":50,"img":"","note":"قارورة صغيرة نصف لتر","volumeMl":500,"ingredients":"مشروب بارد ومنعش (ماء معدني إيفري 0.5L) يقدم بحجم مناسب للطلب الفردي أو الثنائي (1 لتر فأقل)","available":true,"branchAvailability":{}},{"id":299,"cat":"drinks","ar":"ماء معدني إيفري 1L","fr":"Eau Minérale Ifri 1L","price":80,"img":"","note":"قارورة 1 لتر","volumeMl":1000,"ingredients":"مشروب بارد ومنعش (ماء معدني إيفري 1L) يقدم بحجم مناسب للطلب الفردي أو الثنائي (1 لتر فأقل)","available":true,"branchAvailability":{}}];
+    let WILAYAS = [{"id":"annaba","name":"عنابة"}];
+    let DELIVERY_ZONES = [
+      {"id":"elhadjar__elhadjar","wilayaId":"annaba","branchId":"elhadjar","name":"الحجار","price":100},
+      {"id":"elhadjar__sidiammar","wilayaId":"annaba","branchId":"elhadjar","name":"سيدي عمار","price":200},
+      {"id":"elhadjar__chabia","wilayaId":"annaba","branchId":"elhadjar","name":"الشعيبة","price":150},
+      {"id":"elhadjar__elbouni","wilayaId":"annaba","branchId":"elhadjar","name":"البوني","price":150},
+      {"id":"elhadjar__boukhadra","wilayaId":"annaba","branchId":"elhadjar","name":"بوخضرة","price":150},
+      {"id":"elhadjar__annaba_centre","wilayaId":"annaba","branchId":"elhadjar","name":"عنابة وسط","price":250},
+      {"id":"elhadjar__sidisalem","wilayaId":"annaba","branchId":"elhadjar","name":"سيدي سالم","price":200},
+      {"id":"elhadjar__chabou","wilayaId":"annaba","branchId":"elhadjar","name":"شابو","price":250},
+      {"id":"elhadjar__sidiachour","wilayaId":"annaba","branchId":"elhadjar","name":"سيدي عاشور","price":200},
+      {"id":"elhadjar__berrhal","wilayaId":"annaba","branchId":"elhadjar","name":"برحال","price":350},
+      {"id":"elhadjar__ainelberda","wilayaId":"annaba","branchId":"elhadjar","name":"عين الباردة","price":300},
+      {"id":"elhadjar__elhadjar_centre","wilayaId":"annaba","branchId":"elhadjar","name":"الحجار مركز","price":100},
+      {"id":"elhadjar__ouedelaneb","wilayaId":"annaba","branchId":"elhadjar","name":"واد العنب","price":350},
+      {"id":"elhadjar__treat","wilayaId":"annaba","branchId":"elhadjar","name":"تريعات","price":400},
+      {"id":"elhadjar__chetaibi","wilayaId":"annaba","branchId":"elhadjar","name":"شطايبي","price":600},
+      {"id":"elhadjar__seraidi","wilayaId":"annaba","branchId":"elhadjar","name":"سرايدي","price":450},
+      {"id":"elhadjar__other_annaba","wilayaId":"annaba","branchId":"elhadjar","name":"مناطق أخرى في عنابة","price":300},
+      {"id":"sidiammar__elhadjar","wilayaId":"annaba","branchId":"sidiammar","name":"الحجار","price":200},
+      {"id":"sidiammar__sidiammar","wilayaId":"annaba","branchId":"sidiammar","name":"سيدي عمار","price":100},
+      {"id":"sidiammar__chabia","wilayaId":"annaba","branchId":"sidiammar","name":"الشعيبة","price":100},
+      {"id":"sidiammar__elbouni","wilayaId":"annaba","branchId":"sidiammar","name":"البوني","price":200},
+      {"id":"sidiammar__boukhadra","wilayaId":"annaba","branchId":"sidiammar","name":"بوخضرة","price":200},
+      {"id":"sidiammar__annaba_centre","wilayaId":"annaba","branchId":"sidiammar","name":"عنابة وسط","price":300},
+      {"id":"sidiammar__sidisalem","wilayaId":"annaba","branchId":"sidiammar","name":"سيدي سالم","price":250},
+      {"id":"sidiammar__chabou","wilayaId":"annaba","branchId":"sidiammar","name":"شابو","price":300},
+      {"id":"sidiammar__sidiachour","wilayaId":"annaba","branchId":"sidiammar","name":"سيدي عاشور","price":150},
+      {"id":"sidiammar__berrhal","wilayaId":"annaba","branchId":"sidiammar","name":"برحال","price":350},
+      {"id":"sidiammar__ainelberda","wilayaId":"annaba","branchId":"sidiammar","name":"عين الباردة","price":350},
+      {"id":"sidiammar__elhadjar_centre","wilayaId":"annaba","branchId":"sidiammar","name":"الحجار مركز","price":200},
+      {"id":"sidiammar__ouedelaneb","wilayaId":"annaba","branchId":"sidiammar","name":"واد العنب","price":300},
+      {"id":"sidiammar__treat","wilayaId":"annaba","branchId":"sidiammar","name":"تريعات","price":400},
+      {"id":"sidiammar__chetaibi","wilayaId":"annaba","branchId":"sidiammar","name":"شطايبي","price":600},
+      {"id":"sidiammar__seraidi","wilayaId":"annaba","branchId":"sidiammar","name":"سرايدي","price":450},
+      {"id":"sidiammar__other_annaba","wilayaId":"annaba","branchId":"sidiammar","name":"مناطق أخرى في عنابة","price":300}
+    ];
+    let BRANCHES = [{"id":"elhadjar","wilayaId":"annaba","name":"الحجار (المقر الرئيسي)","address":"الطريق الوطني N21، الحجار (QPXP+FW8)","phone":"0655717523","location":{"lat":36.798662,"lng":7.737328},"phones":["0655717523"],"googleMapsUrl":"https://www.google.com/maps?q=36.798662,7.737328","openTime":"11:00","closeTime":"22:00","isOpen":true,"statusMode":"auto","closedReason":""},{"id":"sidiammar","wilayaId":"annaba","name":"سيدي عمار (Askim Food+)","address":"بلدية سيدي عمار، عنابة","phone":"0672944128","location":{"lat":36.8175,"lng":7.71778},"phones":["0672944128"],"googleMapsUrl":"https://www.google.com/maps?q=36.817500,7.717780","openTime":"11:00","closeTime":"22:00","isOpen":true,"statusMode":"auto","closedReason":""}];
+    let SETTINGS = {
+      whatsappNumber: "213557005094",
+      deliveryFee: 100,
+      openTime: "11:00",
+      closeTime: "22:00",
+      mode: 'auto',
+      reason: '',
+      branchOverrides: {}
+    };
+    let ORDERS = [];
+    let LIKES = {};
+
+    let selectedWilayaId = 'annaba';
+    let selectedBranchId = null;
+    let selectedCats = [];
+    let query = '';
+    let cart = {};
+    let heroIdx = 0;
+    let heroTimer = null;
+    let adminTab = 'items';
+    let adminDeliveryWilayaId = 'annaba';
+    let adminDeliveryBranchId = 'elhadjar';
+
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const toast = (msg) => {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(window._tt);
+      window._tt = setTimeout(() => el.classList.remove('show'), 2500);
+    };
+    const waDisplay = (num) => {
+      const d = String(num || '').replace(/\D/g, '');
+      return d.startsWith('213') && d.length === 12 ? '0' + d.slice(3) : d;
+    };
+    const ANNABA_AREAS = [
+      { id: 'elhadjar', name: 'الحجار', lat: 36.798662, lng: 7.737328 },
+      { id: 'sidiammar', name: 'سيدي عمار', lat: 36.8175, lng: 7.71778 },
+      { id: 'elbouni', name: 'البوني', lat: 36.8542, lng: 7.7428 },
+      { id: 'annaba', name: 'عنابة وسط', lat: 36.9006, lng: 7.7556 },
+      { id: 'chaba', name: 'الشعيبة / سيدي عاشور', lat: 36.8355, lng: 7.7055 },
+      { id: 'sidisalem', name: 'سيدي سالم', lat: 36.8678, lng: 7.7819 },
+      { id: 'ouedelkebba', name: 'واد القبة / خرازة', lat: 36.8832, lng: 7.7215 },
+      { id: 'berrahal', name: 'برحال', lat: 36.8352, lng: 7.4526 },
+      { id: 'seraidi', name: 'سرايدي', lat: 36.9114, lng: 7.6694 },
+      { id: 'drean', name: 'الذرعان / البسباس', lat: 36.685, lng: 7.7511 }
+    ];
+    let customerLoc = null;
+    function parseCoordsInput(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return null;
+      const pats = [
+        /[?&](?:q|query|ll|center)=(-?\d{1,3}(?:\.\d+)?)[,\s]+(-?\d{1,3}(?:\.\d+)?)/i,
+        /@(-?\d{1,3}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)/,
+        /!3d(-?\d{1,3}(?:\.\d+)?)!4d(-?\d{1,3}(?:\.\d+)?)/,
+        /(-?\d{1,2}\.\d{3,})[,\s;]+(-?\d{1,3}\.\d{3,})/
+      ];
+      for (let i = 0; i < pats.length; i++) {
+        const m = s.match(pats[i]);
+        if (m) {
+          const lat = Number(m[1]), lng = Number(m[2]);
+          if (Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+            return { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) };
+          }
+        }
+      }
+      return null;
+    }
+    function requestSafeLocation(onOk, onFail) {
+      const inFrame = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
+      if (!navigator.geolocation) {
+        onFail('المتصفح لا يدعم الموقع التلقائي — اختر منطقتك أو الصق رابط خرائط جوجل.', inFrame);
+        return;
+      }
+      const tryGet = (highAcc, canRetry) => {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => onOk({ lat: Number(pos.coords.latitude.toFixed(6)), lng: Number(pos.coords.longitude.toFixed(6)) }),
+          (err) => {
+            if (canRetry && (err.code === 2 || err.code === 3)) return tryGet(false, false);
+            if (inFrame && err.code === 1) {
+              onFail('نافذة المعاينة تمنع إذن GPS — افتح الموقع في نافذة مستقلة أو اختر منطقتك / الصق رابط خرائط جوجل.', true);
+            } else if (err.code === 1) {
+              onFail('تم رفض إذن الموقع في المتصفح — اختر منطقتك أو الصق رابط خرائط جوجل أدناه.', false);
+            } else {
+              onFail('إشارة الموقع غير متاحة حالياً — اختر منطقتك أو الصق رابط خرائط جوجل أدناه.', inFrame);
+            }
+          },
+          { enableHighAccuracy: highAcc, timeout: 8000, maximumAge: 120000 }
+        );
+      };
+      tryGet(true, true);
+    }
+
+    async function sbFetch(path, opts = {}) {
+      try {
+        const res = await fetch(SUPABASE_URL + '/rest/v1/' + path, {
+          ...opts,
+          headers: {
+            'apikey': SUPABASE_KEY,
+            'Authorization': 'Bearer ' + SUPABASE_KEY,
+            'Content-Type': 'application/json',
+            ...(opts.headers || {})
+          }
+        });
+        if (!res.ok) return null;
+        if (res.status === 204) return [];
+        const text = await res.text();
+        return text ? JSON.parse(text) : [];
+      } catch {
+        return null;
+      }
+    }
+
+    async function sbUpsert(table, rows, onConflict = 'id') {
+      const res = await sbFetch(table + '?on_conflict=' + encodeURIComponent(onConflict), {
+        method: 'POST',
+        headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify(rows)
+      });
+      if (res === null && (table === 'branches' || table === 'orders')) {
+        const legacyRows = rows.map(({ wilaya_id, wilaya_name, zone_name, ...rest }) => rest);
+        return sbFetch(table + '?on_conflict=' + encodeURIComponent(onConflict), {
+          method: 'POST',
+          headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify(legacyRows)
+        });
+      }
+      return res;
+    }
+
+    async function sbDelete(table, col, val) {
+      return sbFetch(table + '?' + encodeURIComponent(col) + '=eq.' + encodeURIComponent(val), {
+        method: 'DELETE'
+      });
+    }
+
+    async function loadFromSupabase() {
+      const [cats, items, wilayas, zones, branches, settingsRows, orders, likes] = await Promise.all([
+        sbFetch('menu_categories?select=*&order=sort_order.asc'),
+        sbFetch('menu_items?select=*&order=sort_order.asc,id.asc'),
+        sbFetch('wilayas?select=*&order=sort_order.asc'),
+        sbFetch('delivery_zones?select=*&order=sort_order.asc'),
+        sbFetch('branches?select=*&order=created_at.asc'),
+        sbFetch('store_settings?select=*&id=eq.default'),
+        sbFetch('orders?select=*&order=created_at.desc'),
+        sbFetch('item_likes?select=*')
+      ]);
+
+      if (Array.isArray(cats) && cats.length) {
+        CATEGORIES = cats.map((c) => ({ id: c.id, ar: c.ar, fr: c.fr, image: c.image || '', group: c.group_id || 'extras' }));
+      }
+      if (Array.isArray(items) && items.length) {
+        ITEMS = items.map((m) => ({
+          id: Number(m.id), cat: m.cat, ar: m.ar, fr: m.fr, price: Number(m.price),
+          img: m.img || '', note: m.note || '', volumeMl: m.volume_ml,
+          ingredients: m.ingredients || '', available: m.available !== false,
+          branchAvailability: m.branch_availability || {}
+        }));
+      }
+      if (Array.isArray(wilayas) && wilayas.length) {
+        WILAYAS = wilayas.map((w) => ({ id: w.id, name: w.name }));
+      }
+      if (Array.isArray(zones) && zones.length) {
+        DELIVERY_ZONES = zones.map((z) => ({
+          id: z.id, wilayaId: z.wilaya_id || 'annaba', branchId: z.branch_id,
+          name: z.name, price: Math.max(0, Number(z.price) || 0)
+        }));
+      }
+      if (Array.isArray(branches) && branches.length) {
+        BRANCHES = branches.map((b) => ({
+          id: b.id, wilayaId: b.wilaya_id || 'annaba', name: b.name, address: b.address || '', phone: b.phone || '',
+          phones: Array.isArray(b.phones) && b.phones.length ? b.phones : (b.phone ? [b.phone] : []),
+          googleMapsUrl: b.google_maps_url || '', location: b.location || null,
+          openTime: b.open_time || SETTINGS.openTime, closeTime: b.close_time || SETTINGS.closeTime,
+          isOpen: b.is_open !== false, statusMode: b.status_mode || 'auto', closedReason: b.closed_reason || ''
+        }));
+      }
+      if (Array.isArray(settingsRows) && settingsRows[0]) {
+        const s = settingsRows[0];
+        SETTINGS = {
+          whatsappNumber: s.whatsapp_number || SETTINGS.whatsappNumber,
+          deliveryFee: Number.isFinite(Number(s.delivery_fee)) ? Number(s.delivery_fee) : SETTINGS.deliveryFee,
+          openTime: s.open_time || SETTINGS.openTime,
+          closeTime: s.close_time || SETTINGS.closeTime,
+          mode: s.mode || 'auto',
+          reason: s.reason || '',
+          branchOverrides: s.branch_overrides || {}
+        };
+      }
+      if (Array.isArray(orders)) {
+        ORDERS = orders.map((o) => ({
+          id: o.id, createdAt: o.created_at, wilayaName: o.wilaya_name || '', zoneName: o.zone_name || '',
+          branchId: o.branch_id, branchName: o.branch_name,
+          customerName: o.customer_name, customerPhone: o.customer_phone, address: o.address,
+          items: o.items || [], subtotal: Number(o.subtotal) || 0,
+          deliveryFee: Number(o.delivery_fee) || 0, total: Number(o.total) || 0
+        }));
+      }
+      if (Array.isArray(likes)) {
+        likes.forEach((l) => { LIKES[Number(l.item_id)] = Number(l.count) || 0; });
+      }
+      renderAll();
+    }
+
+    function algiersMinutes() {
+      const p = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Africa/Algiers' }).formatToParts(new Date());
+      return Number(p.find((x) => x.type === 'hour').value) * 60 + Number(p.find((x) => x.type === 'minute').value);
+    }
+    function parseMin(t) { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : 0; }
+    function isStoreOpenGlobal() {
+      if (SETTINGS.mode === 'open') return true;
+      if (SETTINGS.mode === 'closed') return false;
+      const cur = algiersMinutes(), op = parseMin(SETTINGS.openTime), cl = parseMin(SETTINGS.closeTime);
+      return op === cl ? true : op < cl ? cur >= op && cur < cl : cur >= op || cur < cl;
+    }
+    function evalBranch(branch) {
+      const ov = (SETTINGS.branchOverrides || {})[branch.id];
+      const base = isStoreOpenGlobal();
+      if (ov && ov.mode === 'closed') return { isOpen: false, reason: ov.reason || SETTINGS.reason || '' };
+      if (ov && ov.mode === 'open') return { isOpen: true, reason: ov.reason || '' };
+      if (branch.statusMode === 'closed') return { isOpen: false, reason: branch.closedReason || SETTINGS.reason || '' };
+      if (branch.statusMode === 'open') return { isOpen: true, reason: branch.closedReason || '' };
+      return { isOpen: base, reason: SETTINGS.reason || '' };
+    }
+    function itemAvailInBranch(it, brId) {
+      if (it.available === false) return false;
+      if (brId && it.branchAvailability && typeof it.branchAvailability[brId] === 'boolean') return it.branchAvailability[brId];
+      return true;
+    }
+
+    function renderHeroAndStrip() {
+      const offers = ITEMS.filter((m) => m.cat === 'offers');
+      const list = offers.length ? offers : ITEMS.slice(0, 1);
+      if (list.length) {
+        const o = list[heroIdx % list.length];
+        document.getElementById('hero-img').src = o.img || '/src/assets/images/hero_askim_feast_1798240536140.jpg';
+        document.getElementById('hero-title').textContent = o.ar;
+        document.getElementById('hero-desc').textContent = o.note || o.fr;
+        document.getElementById('hero-price').textContent = o.price;
+        document.getElementById('hero-dots').innerHTML = list.map((_, i) => '<button type="button" class="dot ' + (i === (heroIdx % list.length) ? 'active' : '') + '" data-i="' + i + '"></button>').join('');
+        document.querySelectorAll('#hero-dots button').forEach((b) => b.onclick = () => { heroIdx = Number(b.dataset.i); renderHeroAndStrip(); });
+      }
+      const anyOpen = BRANCHES.some((b) => evalBranch(b).isOpen);
+      document.getElementById('hero-meta').textContent = 'عنابة • ' + SETTINGS.openTime + ' – ' + SETTINGS.closeTime;
+      document.getElementById('strip-hours').textContent = SETTINGS.openTime + ' إلى ' + SETTINGS.closeTime;
+      const stEl = document.getElementById('strip-status');
+      stEl.textContent = anyOpen ? 'مفتوح الآن' : 'مغلق الآن';
+      stEl.style.color = anyOpen ? '#34d399' : '#f87171';
+      document.getElementById('strip-delivery').textContent = SETTINGS.deliveryFee + ' دج';
+      document.getElementById('cart-delivery').textContent = SETTINGS.deliveryFee + ' دج';
+      const waHref = 'https://wa.me/' + SETTINGS.whatsappNumber;
+      const waLabel = waDisplay(SETTINGS.whatsappNumber);
+      document.getElementById('strip-wa').href = waHref;
+      document.getElementById('strip-wa').textContent = waLabel;
+      document.getElementById('footer-wa').href = waHref;
+      document.getElementById('footer-wa').textContent = 'واتساب: ' + waLabel;
+      const noteEl = document.getElementById('hero-status-note');
+      if (!anyOpen || SETTINGS.reason) {
+        noteEl.style.display = 'block';
+        noteEl.textContent = anyOpen ? ('ملاحظة: ' + SETTINGS.reason) : ('جميع الفروع مغلقة حالياً — ' + (SETTINGS.reason || 'خارج أوقات العمل'));
+      } else {
+        noteEl.style.display = 'none';
+      }
+    }
+
+    function branchesInWilaya(wId) {
+      return BRANCHES.filter((b) => (b.wilayaId || 'annaba') === wId);
+    }
+    function zonesForBranch(brId) {
+      return DELIVERY_ZONES.filter((z) => z.branchId === brId);
+    }
+    function getActiveCartDeliveryFee() {
+      const bName = document.getElementById('f-branch').value;
+      const br = BRANCHES.find((b) => b.name === bName);
+      const zId = document.getElementById('f-zone').value;
+      if (br && zId) {
+        const z = DELIVERY_ZONES.find((x) => x.id === zId && x.branchId === br.id);
+        if (z) return z.price;
+      }
+      return SETTINGS.deliveryFee;
+    }
+    function syncCartBranchOptions(preserveBranch) {
+      const wSel = document.getElementById('f-wilaya');
+      if (!wSel.options.length || wSel.options.length !== WILAYAS.length) {
+        const prevW = wSel.value || selectedWilayaId || WILAYAS[0].id;
+        wSel.innerHTML = WILAYAS.map((w) => '<option value="' + esc(w.id) + '">ولاية ' + esc(w.name) + '</option>').join('');
+        wSel.value = WILAYAS.some((w) => w.id === prevW) ? prevW : WILAYAS[0].id;
+      }
+      const wId = wSel.value || WILAYAS[0].id;
+      const list = branchesInWilaya(wId);
+      const fBr = document.getElementById('f-branch');
+      const prevB = preserveBranch ? fBr.value : '';
+      fBr.innerHTML = '<option value="">اختر الفرع الأقرب</option>' + list.map((b) => '<option value="' + esc(b.name) + '">' + esc(b.name) + (evalBranch(b).isOpen ? '' : ' (مغلق)') + '</option>').join('');
+      if (prevB && list.some((b) => b.name === prevB)) {
+        fBr.value = prevB;
+      } else if (selectedBranchId) {
+        const activeB = list.find((b) => b.id === selectedBranchId);
+        if (activeB) fBr.value = activeB.name;
+      }
+      syncCartZoneOptions(true);
+    }
+    function syncCartZoneOptions(preserveZone) {
+      const br = BRANCHES.find((b) => b.name === document.getElementById('f-branch').value);
+      const wrap = document.getElementById('f-zone-wrap');
+      const zSel = document.getElementById('f-zone');
+      const feeNote = document.getElementById('f-zone-fee');
+      if (!br) {
+        wrap.style.display = 'none';
+        zSel.innerHTML = '';
+        feeNote.textContent = '';
+        return;
+      }
+      const zList = zonesForBranch(br.id);
+      if (!zList.length) {
+        wrap.style.display = 'block';
+        zSel.innerHTML = '<option value="">السعر الافتراضي (' + SETTINGS.deliveryFee + ' دج)</option>';
+        feeNote.textContent = 'سعر التوصيل الافتراضي: ' + SETTINGS.deliveryFee + ' دج';
+        return;
+      }
+      const prevZ = preserveZone ? zSel.value : '';
+      wrap.style.display = 'block';
+      zSel.innerHTML = '<option value="">اختر منطقتك أو حيك</option>' + zList.map((z) => '<option value="' + esc(z.id) + '">' + esc(z.name) + ' — ' + z.price + ' دج</option>').join('');
+      if (prevZ && zList.some((z) => z.id === prevZ)) zSel.value = prevZ;
+      const picked = zList.find((z) => z.id === zSel.value);
+      feeNote.textContent = picked ? ('تكلفة التوصيل إلى ' + picked.name + ': ' + picked.price + ' دج') : '';
+    }
+
+    function renderBranches() {
+      if (!WILAYAS.some((w) => w.id === selectedWilayaId)) selectedWilayaId = WILAYAS[0]?.id || 'annaba';
+      const menuW = document.getElementById('menu-wilaya');
+      menuW.innerHTML = WILAYAS.map((w) => '<option value="' + esc(w.id) + '">ولاية ' + esc(w.name) + ' (' + branchesInWilaya(w.id).length + ')</option>').join('');
+      menuW.value = selectedWilayaId;
+
+      document.getElementById('footer-branches').innerHTML = BRANCHES.map((b) => {
+        const st = evalBranch(b);
+        const url = b.googleMapsUrl || (b.location ? 'https://www.google.com/maps?q=' + b.location.lat + ',' + b.location.lng : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Askim Food ' + b.name));
+        return '<div style="margin-bottom:10px;font-size:13px"><strong>' + esc(b.name) + '</strong> <span class="badge ' + (st.isOpen ? 'b-open' : 'b-closed') + '">' + (st.isOpen ? 'مفتوح' : 'مغلق') + '</span><div style="color:#a8a8a8">' + esc(b.address) + ' — <a href="tel:' + esc(b.phone) + '" style="color:#f7e300">' + esc(b.phone) + '</a> <a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" style="color:#f7e300">📍 الخريطة</a></div></div>';
+      }).join('');
+
+      syncCartBranchOptions(true);
+
+      const visibleBranches = branchesInWilaya(selectedWilayaId);
+      document.getElementById('branch-cards').innerHTML = visibleBranches.length
+        ? visibleBranches.map((b) => {
+            const st = evalBranch(b);
+            const active = selectedBranchId === b.id;
+            return '<div class="branch-card ' + (active ? 'active' : '') + '"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><strong>' + esc(b.name) + '</strong><span class="badge ' + (st.isOpen ? 'b-open' : 'b-closed') + '">' + (st.isOpen ? 'مفتوح' : 'مغلق') + '</span></div><div style="font-size:12px;color:#aaa">' + esc(b.address) + '</div>' + (st.reason ? '<div style="font-size:11px;color:#fca5a5">' + esc(st.reason) + '</div>' : '') + '<button type="button" class="btn ' + (active ? 'btn-y' : 'btn-g') + '" data-pick-branch="' + esc(b.id) + '">' + (active ? 'الفرع المختار ✓' : 'عرض قائمة هذا الفرع') + '</button></div>';
+          }).join('')
+        : '<div class="card" style="grid-column:1/-1;text-align:center;color:#ccc">لا توجد فروع مسجلة حالياً في هذه الولاية.</div>';
+
+      document.querySelectorAll('[data-pick-branch]').forEach((btn) => btn.onclick = () => {
+        selectedBranchId = btn.dataset.pickBranch;
+        renderBranches();
+        renderMenu();
+      });
+
+      const body = document.getElementById('menu-body');
+      const chg = document.getElementById('change-branch-btn');
+      if (selectedBranchId) {
+        const b = BRANCHES.find((x) => x.id === selectedBranchId);
+        body.style.display = 'block';
+        chg.style.display = 'inline-flex';
+        document.getElementById('active-branch-title').textContent = b ? ('— فرع ' + b.name) : '';
+      } else {
+        body.style.display = 'none';
+        chg.style.display = 'none';
+      }
+    }
+
+    function renderFilterGrid() {
+      const perCol = Math.max(1, Math.ceil(CATEGORIES.length / 3));
+      const cols = [CATEGORIES.slice(0, perCol), CATEGORIES.slice(perCol, perCol * 2), CATEGORIES.slice(perCol * 2)];
+      document.getElementById('filter-grid').innerHTML = cols.map((col) =>
+        '<div style="display:flex;flex-direction:column;gap:6px">' + col.map((c) => {
+          const active = selectedCats.includes(c.id);
+          const count = ITEMS.filter((i) => i.cat === c.id).length;
+          return '<button class="cat-btn ' + (active ? 'active' : '') + '" data-cat="' + esc(c.id) + '" type="button"><span>' + (active ? '✓ ' : '') + esc(c.ar) + '</span><span>' + count + '</span></button>';
+        }).join('') + '</div>'
+      ).join('');
+      document.querySelectorAll('.cat-btn').forEach((b) => b.onclick = () => {
+        const id = b.dataset.cat;
+        selectedCats = selectedCats.includes(id) ? selectedCats.filter((x) => x !== id) : [...selectedCats, id];
+        document.getElementById('active-cat-label').textContent = selectedCats.length === 0 ? 'جميع الأقسام' : (selectedCats.length + ' أقسام');
+        renderFilterGrid();
+        renderMenu();
+      });
+    }
+
+    function renderMenu() {
+      if (!selectedBranchId) return;
+      const br = BRANCHES.find((b) => b.id === selectedBranchId);
+      const brOpen = br ? evalBranch(br).isOpen : true;
+      const q = query.trim().toLowerCase();
+      const filtered = ITEMS.filter((i) => (selectedCats.length === 0 || selectedCats.includes(i.cat)) && (!q || (i.ar + ' ' + i.fr + ' ' + (i.note || '')).toLowerCase().includes(q)));
+      document.getElementById('items-count').textContent = filtered.length + ' صنف';
+      const cats = CATEGORIES.filter((c) => selectedCats.length === 0 || selectedCats.includes(c.id));
+      const html = cats.map((c) => {
+        const list = filtered.filter((i) => i.cat === c.id);
+        if (!list.length) return '';
+        const rows = list.map((it) => {
+          const avail = itemAvailInBranch(it, selectedBranchId) && brOpen;
+          const likeCount = LIKES[it.id] || 0;
+          const thumb = it.img ? '<button type="button" class="item-thumb" data-zoom="' + esc(it.img) + '" data-title="' + esc(it.ar) + '"><img src="' + esc(it.img) + '" alt="' + esc(it.ar) + '" loading="lazy" /></button>' : '<button type="button" class="item-thumb" data-zoom="" data-title="' + esc(it.ar) + '">?</button>';
+          return '<div class="row">' + thumb + '<div style="flex:1;min-width:160px"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><strong>' + esc(it.ar) + '</strong><span class="avail-dot ' + (avail ? 'avail-on' : 'avail-off') + '">' + (avail ? 'متوفر' : 'غير متوفر') + '</span></div><div style="font-size:12px;color:#a8a8a8">' + esc(it.fr) + (it.note ? ' — ' + esc(it.note) : '') + '</div><div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button type="button" class="btn btn-g" style="padding:3px 9px;font-size:11px" data-ing="' + it.id + '">المكونات</button><button type="button" class="btn btn-g" style="padding:3px 9px;font-size:11px" data-like="' + it.id + '">★ ' + likeCount + '</button></div><div id="ing-' + it.id + '" class="ing-box">' + esc(it.ingredients || it.note || 'محضر طازجاً في أشكيم فود') + '</div></div><div style="display:flex;align-items:center;gap:10px"><span class="price">' + it.price + ' دج</span><button class="btn ' + (avail ? 'btn-y' : 'btn-r') + '" style="padding:6px 12px" type="button" data-add="' + it.id + '">' + (avail ? '+' : '×') + '</button></div></div>';
+        }).join('');
+        return '<section><div class="cat-head"><button type="button" class="cat-thumb-btn" data-zoom="' + esc(c.image) + '" data-title="' + esc(c.ar) + '"><img src="' + esc(c.image) + '" alt="' + esc(c.ar) + '" loading="lazy" /></button><div class="brush">' + esc(c.ar) + '</div></div><div class="menu-grid"><div class="rows">' + rows + '</div><div class="sticky-photo"><button type="button" class="sticky-photo-btn" data-zoom="' + esc(c.image) + '" data-title="' + esc(c.ar) + '"><img src="' + esc(c.image) + '" alt="' + esc(c.ar) + '" loading="lazy" /></button><div style="margin-top:10px;font-weight:800;color:#f7e300">' + esc(c.ar) + '</div></div></div></section>';
+      }).join('');
+      const el = document.getElementById('menu-sections');
+      el.innerHTML = html || '<p style="text-align:center;color:#a8a8a8;padding:30px">لا توجد نتائج مطابقة.</p>';
+      el.querySelectorAll('[data-add]').forEach((b) => b.onclick = () => addCart(Number(b.dataset.add)));
+      el.querySelectorAll('[data-ing]').forEach((b) => b.onclick = () => document.getElementById('ing-' + b.dataset.ing).classList.toggle('open'));
+      el.querySelectorAll('[data-like]').forEach((b) => b.onclick = async () => {
+        const id = Number(b.dataset.like);
+        LIKES[id] = (LIKES[id] || 0) + 1;
+        renderMenu();
+        await sbUpsert('item_likes', [{ item_id: id, count: LIKES[id] }], 'item_id');
+      });
+      el.querySelectorAll('[data-zoom]').forEach((b) => b.onclick = () => {
+        const img = document.getElementById('lightbox-img'), qEl = document.getElementById('lightbox-q');
+        if (b.dataset.zoom) { img.src = b.dataset.zoom; img.style.display = 'inline-block'; qEl.style.display = 'none'; }
+        else { img.style.display = 'none'; qEl.style.display = 'flex'; }
+        document.getElementById('lightbox-title').textContent = b.dataset.title || '';
+        document.getElementById('lightbox').classList.add('open');
+      });
+    }
+
+    function addCart(id) {
+      const it = ITEMS.find((x) => x.id === id);
+      if (!it) return;
+      const br = BRANCHES.find((b) => b.id === selectedBranchId);
+      if (br && !evalBranch(br).isOpen) { toast('هذا الفرع مغلق حالياً'); return; }
+      if (!itemAvailInBranch(it, selectedBranchId)) { toast('عذراً، هذه الوجبة غير متوفرة حالياً'); return; }
+      cart[id] = (cart[id] || 0) + 1;
+      updateCartUI();
+      toast('أضيفت ' + it.ar + ' للسلة');
+    }
+
+    function updateCartUI() {
+      const entries = Object.entries(cart).filter(([, q]) => q > 0);
+      document.getElementById('cart-count').textContent = entries.reduce((s, [, q]) => s + q, 0);
+      let sub = 0;
+      const html = entries.map(([id, q]) => {
+        const it = ITEMS.find((x) => x.id === Number(id));
+        if (!it) return '';
+        sub += it.price * q;
+        return '<div class="row"><div><strong>' + esc(it.ar) + '</strong><div style="font-size:12px;color:#f7e300">' + it.price + ' دج × ' + q + '</div></div><div style="display:flex;gap:6px"><button type="button" class="btn btn-g" style="padding:4px 10px" data-dec="' + id + '">-</button><button type="button" class="btn btn-y" style="padding:4px 10px" data-inc="' + id + '">+</button></div></div>';
+      }).join('');
+      document.getElementById('cart-items').innerHTML = html || '<p style="color:#a8a8a8;text-align:center">السلة فارغة.</p>';
+      document.querySelectorAll('[data-inc]').forEach((b) => b.onclick = () => { cart[b.dataset.inc]++; updateCartUI(); });
+      document.querySelectorAll('[data-dec]').forEach((b) => b.onclick = () => { cart[b.dataset.dec] = Math.max(0, cart[b.dataset.dec] - 1); updateCartUI(); });
+      const activeFee = getActiveCartDeliveryFee();
+      document.getElementById('subtotal').textContent = sub + ' دج';
+      document.getElementById('cart-delivery').textContent = (sub > 0 ? activeFee : 0) + ' دج';
+      document.getElementById('grand-total').textContent = (sub > 0 ? sub + activeFee : 0) + ' دج';
+      updateCartBranchGuard();
+    }
+
+    function updateCartBranchGuard() {
+      const bName = document.getElementById('f-branch').value;
+      const br = BRANCHES.find((b) => b.name === bName);
+      const anyOpen = BRANCHES.some((b) => evalBranch(b).isOpen);
+      const btn = document.getElementById('cart-submit-btn');
+      const alertEl = document.getElementById('cart-closed-alert');
+      if (!anyOpen) {
+        btn.style.display = 'none';
+        alertEl.style.display = 'block';
+        alertEl.textContent = 'المحل مغلق حالياً — ' + (SETTINGS.reason || 'خارج أوقات العمل');
+      } else if (br && !evalBranch(br).isOpen) {
+        btn.style.display = 'none';
+        alertEl.style.display = 'block';
+        alertEl.textContent = 'الفرع الأقرب إليك (' + br.name + ') مغلق حالياً. جرّب الفروع الأخرى.';
+      } else {
+        btn.style.display = 'inline-flex';
+        alertEl.style.display = 'none';
+      }
+    }
+
+    function renderAdminTab() {
+      const root = document.getElementById('admin-tab-body');
+      if (adminTab === 'items') {
+        root.innerHTML = '<div class="card"><strong>إضافة وجبة جديدة</strong><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><input id="a-ar" class="field" placeholder="الاسم بالعربية" /><input id="a-fr" class="field" placeholder="Nom FR" /><input id="a-pr" type="number" class="field" placeholder="السعر (دج)" /><select id="a-cat" class="field">' + CATEGORIES.map((c) => '<option value="' + esc(c.id) + '">' + esc(c.ar) + '</option>').join('') + '</select><input id="a-ing" class="field" style="grid-column:1/-1" placeholder="المكونات" /><input id="a-img" class="field" style="grid-column:1/-1" placeholder="رابط الصورة (اختياري)" /></div><button id="a-add-item" class="btn btn-y" type="button" style="margin-top:8px">إضافة وحفظ في Supabase</button></div><div style="max-height:360px;overflow-y:auto">' + ITEMS.map((it) => '<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><strong>' + esc(it.ar) + '</strong><div style="font-size:11px;color:#aaa">' + esc(it.fr) + '</div><div style="display:flex;gap:4px;margin-top:4px;flex-wrap:wrap">' + BRANCHES.map((b) => { const ok = itemAvailInBranch(it, b.id); return '<button type="button" class="btn ' + (ok ? 'btn-g' : 'btn-r') + '" style="padding:3px 7px;font-size:10px" data-tbr="' + it.id + '|' + b.id + '">' + esc(b.name) + ': ' + (ok ? 'متوفر' : 'غير متوفر') + '</button>'; }).join('') + '</div></div><div style="display:flex;gap:6px;align-items:center"><input type="number" class="field" style="width:82px;margin:0" value="' + it.price + '" data-pr="' + it.id + '" /><button type="button" class="btn btn-r" style="padding:6px 10px" data-delit="' + it.id + '">حذف</button></div></div>').join('') + '</div>';
+        document.getElementById('a-add-item').onclick = async () => {
+          const ar = document.getElementById('a-ar').value.trim(), price = Number(document.getElementById('a-pr').value);
+          if (!ar || !(price > 0)) return toast('أدخل الاسم والسعر');
+          const row = { id: Date.now(), cat: document.getElementById('a-cat').value, ar, fr: document.getElementById('a-fr').value.trim() || ar, price, img: document.getElementById('a-img').value.trim(), ingredients: document.getElementById('a-ing').value.trim(), available: true, branch_availability: {}, sort_order: 0 };
+          ITEMS.unshift({ ...row, branchAvailability: {} });
+          await sbUpsert('menu_items', [row]);
+          toast('تمت إضافة الوجبة وحفظها سحابياً');
+          renderAll(); renderAdminTab();
+        };
+        root.querySelectorAll('[data-pr]').forEach((inp) => inp.onchange = async () => {
+          const id = Number(inp.dataset.pr), it = ITEMS.find((x) => x.id === id);
+          if (!it || !(Number(inp.value) > 0)) return;
+          it.price = Number(inp.value);
+          await sbUpsert('menu_items', [{ id: it.id, cat: it.cat, ar: it.ar, fr: it.fr, price: it.price, img: it.img || '', ingredients: it.ingredients || null, available: it.available !== false, branch_availability: it.branchAvailability || {} }]);
+          toast('تم تحديث السعر في Supabase');
+          renderAll();
+        });
+        root.querySelectorAll('[data-tbr]').forEach((b) => b.onclick = async () => {
+          const [idStr, brId] = b.dataset.tbr.split('|'), it = ITEMS.find((x) => x.id === Number(idStr));
+          if (!it) return;
+          const map = { ...(it.branchAvailability || {}) };
+          map[brId] = !itemAvailInBranch(it, brId);
+          it.available = true; it.branchAvailability = map;
+          await sbUpsert('menu_items', [{ id: it.id, cat: it.cat, ar: it.ar, fr: it.fr, price: it.price, img: it.img || '', available: true, branch_availability: map }]);
+          toast('تم تحديث التوفر سحابياً');
+          renderAll(); renderAdminTab();
+        });
+        root.querySelectorAll('[data-delit]').forEach((b) => b.onclick = async () => {
+          const id = Number(b.dataset.delit);
+          ITEMS = ITEMS.filter((x) => x.id !== id);
+          await sbDelete('menu_items', 'id', id);
+          toast('تم حذف الوجبة');
+          renderAll(); renderAdminTab();
+        });
+      } else if (adminTab === 'cats') {
+        root.innerHTML = '<div class="card"><strong>إضافة قسم جديد</strong><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><input id="c-ar" class="field" placeholder="اسم القسم عربي" /><input id="c-fr" class="field" placeholder="Nom FR" /><input id="c-img" class="field" style="grid-column:1/-1" placeholder="رابط صورة القسم" /></div><button id="c-add" class="btn btn-y" type="button" style="margin-top:8px">حفظ القسم في Supabase</button></div>' + CATEGORIES.map((c) => '<div class="card" style="display:flex;justify-content:space-between;align-items:center"><span><strong>' + esc(c.ar) + '</strong> (' + esc(c.fr) + ')</span><button type="button" class="btn btn-r" data-delcat="' + esc(c.id) + '">حذف</button></div>').join('');
+        document.getElementById('c-add').onclick = async () => {
+          const ar = document.getElementById('c-ar').value.trim();
+          if (!ar) return;
+          const c = { id: 'cat_' + Date.now(), ar, fr: (document.getElementById('c-fr').value.trim() || ar).toUpperCase(), image: document.getElementById('c-img').value.trim(), group_id: 'extras', sort_order: CATEGORIES.length };
+          CATEGORIES.push({ id: c.id, ar: c.ar, fr: c.fr, image: c.image, group: 'extras' });
+          await sbUpsert('menu_categories', [c]);
+          toast('تمت إضافة القسم في Supabase');
+          renderAll(); renderAdminTab();
+        };
+        root.querySelectorAll('[data-delcat]').forEach((b) => b.onclick = async () => {
+          const id = b.dataset.delcat;
+          CATEGORIES = CATEGORIES.filter((x) => x.id !== id);
+          ITEMS = ITEMS.filter((x) => x.cat !== id);
+          await sbDelete('menu_categories', 'id', id);
+          toast('تم حذف القسم');
+          renderAll(); renderAdminTab();
+        });
+      } else if (adminTab === 'branches') {
+        root.innerHTML = '<div class="card"><strong>إضافة فرع جديد</strong><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><select id="b-wilaya" class="field" style="grid-column:1/-1">' + WILAYAS.map((w) => '<option value="' + esc(w.id) + '">الولاية: ' + esc(w.name) + '</option>').join('') + '</select><input id="b-name" class="field" placeholder="اسم الفرع" /><input id="b-phone" class="field" placeholder="رقم الهاتف" /><input id="b-addr" class="field" placeholder="العنوان" /><input id="b-map" class="field" dir="ltr" placeholder="رابط خرائط جوجل أو 36.798,7.737" /></div><label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px"><input type="checkbox" id="b-clone-zones" checked /><span>نسخ مناطق الولاية تلقائياً للفرع الجديد</span></label><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><button id="b-gps-btn" class="btn btn-g" type="button" style="font-size:12px">تحديد موقعي الحالي للفرع</button><select id="b-area-sel" class="field" style="width:auto;margin-top:0;font-size:12px;padding:6px 10px"><option value="">أو اختر بلدية في عنابة...</option>' + ANNABA_AREAS.map((a) => '<option value="' + a.id + '">' + esc(a.name) + '</option>').join('') + '</select></div><div id="b-loc-msg" style="margin-top:6px;font-size:11px;color:#fde68a"></div><button id="b-add" class="btn btn-y" type="button" style="margin-top:8px">إضافة فرع وحفظه في Supabase</button></div>' + BRANCHES.map((b) => '<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><strong>' + esc(b.name) + '</strong> <span class="badge" style="background:#333;color:#f7e300">' + esc((WILAYAS.find((w) => w.id === (b.wilayaId || 'annaba')) || {}).name || 'عنابة') + '</span><div style="font-size:12px;color:#aaa">' + esc(b.address) + ' · ' + esc(b.phone) + (b.location ? ' · 📍 ' + b.location.lat.toFixed(4) + ',' + b.location.lng.toFixed(4) : '') + '</div></div>' + (BRANCHES.length > 1 ? '<button type="button" class="btn btn-r" data-delbr="' + esc(b.id) + '">حذف</button>' : '') + '</div>').join('');
+        document.getElementById('b-gps-btn').onclick = () => {
+          document.getElementById('b-loc-msg').textContent = 'جاري تحديد موقعك...';
+          requestSafeLocation(
+            (loc) => {
+              document.getElementById('b-map').value = 'https://www.google.com/maps?q=' + loc.lat + ',' + loc.lng;
+              document.getElementById('b-loc-msg').textContent = 'تم التقاط الموقع: ' + loc.lat + ', ' + loc.lng;
+            },
+            (msg) => { document.getElementById('b-loc-msg').textContent = msg; }
+          );
+        };
+        document.getElementById('b-area-sel').onchange = (e) => {
+          const area = ANNABA_AREAS.find((a) => a.id === e.target.value);
+          if (!area) return;
+          document.getElementById('b-map').value = 'https://www.google.com/maps?q=' + area.lat + ',' + area.lng;
+          document.getElementById('b-loc-msg').textContent = 'تم اختيار ' + area.name + ' (' + area.lat + ', ' + area.lng + ')';
+        };
+        document.getElementById('b-add').onclick = async () => {
+          const name = document.getElementById('b-name').value.trim(), phone = document.getElementById('b-phone').value.trim();
+          const wId = document.getElementById('b-wilaya').value || 'annaba';
+          if (!name || !phone) return toast('أدخل اسم الفرع والهاتف');
+          const rawMap = document.getElementById('b-map').value.trim();
+          const parsedLoc = parseCoordsInput(rawMap);
+          const mapUrl = rawMap || (parsedLoc ? 'https://www.google.com/maps?q=' + parsedLoc.lat + ',' + parsedLoc.lng : null);
+          const brId = 'branch_' + Date.now();
+          const row = { id: brId, wilaya_id: wId, name, phone, phones: [phone], address: document.getElementById('b-addr').value.trim() || name, google_maps_url: mapUrl, location: parsedLoc, open_time: SETTINGS.openTime, close_time: SETTINGS.closeTime, is_open: true, status_mode: 'auto', closed_reason: '' };
+          BRANCHES.push({ id: row.id, wilayaId: wId, name, phone, phones: [phone], address: row.address, googleMapsUrl: mapUrl || '', location: parsedLoc, openTime: row.open_time, closeTime: row.close_time, isOpen: true, statusMode: 'auto', closedReason: '' });
+          await sbUpsert('branches', [row]);
+          if (document.getElementById('b-clone-zones').checked) {
+            const tmpl = DELIVERY_ZONES.filter((z) => z.wilayaId === wId);
+            const firstSrc = tmpl[0]?.branchId;
+            const cloned = firstSrc ? tmpl.filter((z) => z.branchId === firstSrc).map((z, idx) => ({ id: brId + '__z' + idx + '_' + Date.now().toString(36), wilayaId: wId, branchId: brId, name: z.name, price: z.price })) : [];
+            if (cloned.length) {
+              DELIVERY_ZONES.push(...cloned);
+              await sbUpsert('delivery_zones', cloned.map((z, idx) => ({ id: z.id, wilaya_id: z.wilayaId, branch_id: z.branchId, name: z.name, price: z.price, sort_order: idx })));
+            }
+          }
+          toast('تمت إضافة الفرع سحابياً');
+          renderAll(); renderAdminTab();
+        };
+        root.querySelectorAll('[data-delbr]').forEach((b) => b.onclick = async () => {
+          const id = b.dataset.delbr;
+          BRANCHES = BRANCHES.filter((x) => x.id !== id);
+          DELIVERY_ZONES = DELIVERY_ZONES.filter((z) => z.branchId !== id);
+          await sbDelete('branches', 'id', id);
+          toast('تم حذف الفرع');
+          renderAll(); renderAdminTab();
+        });
+      } else if (adminTab === 'delivery') {
+        const wBranches = branchesInWilaya(adminDeliveryWilayaId);
+        if (!wBranches.some((b) => b.id === adminDeliveryBranchId)) adminDeliveryBranchId = wBranches[0]?.id || '';
+        const brZones = zonesForBranch(adminDeliveryBranchId);
+        root.innerHTML = '<div class="card"><strong>إدارة الولايات (' + WILAYAS.length + ')</strong><div style="display:flex;gap:8px;margin-top:8px"><input id="w-name" class="field" style="margin:0;flex:1" placeholder="إضافة ولاية جديدة (مثال: الطارف، قالمة...)" /><button id="w-add" class="btn btn-y" type="button">إضافة ولاية</button></div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">' + WILAYAS.map((w) => '<span class="badge" style="background:#1e1b09;border:1px solid rgba(247,227,0,.4);color:#fff;padding:5px 10px">' + esc(w.name) + ' (' + branchesInWilaya(w.id).length + ' فرع)</span>').join('') + '</div></div>' +
+          '<div class="card"><strong>إدارة المناطق وأسعار التوصيل لكل فرع</strong><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><select id="d-wilaya" class="field">' + WILAYAS.map((w) => '<option value="' + esc(w.id) + '">الولاية: ' + esc(w.name) + '</option>').join('') + '</select><select id="d-branch" class="field">' + (wBranches.length ? wBranches.map((b) => '<option value="' + esc(b.id) + '">' + esc(b.name) + '</option>').join('') : '<option value="">لا توجد فروع</option>') + '</select></div>' +
+          (adminDeliveryBranchId ? '<div style="display:grid;grid-template-columns:2fr 1fr auto;gap:8px;margin-top:10px"><input id="z-name" class="field" style="margin:0" placeholder="اسم المنطقة الجديدة" /><input id="z-price" type="number" class="field" style="margin:0" placeholder="السعر (دج)" /><button id="z-add" class="btn btn-y" type="button">إضافة</button></div><div style="max-height:320px;overflow-y:auto;margin-top:10px">' + brZones.map((z) => '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)"><strong style="font-size:13px">' + esc(z.name) + '</strong><div style="display:flex;gap:6px;align-items:center"><input type="number" class="field" style="width:90px;margin:0" value="' + z.price + '" data-zp="' + esc(z.id) + '" /><button type="button" class="btn btn-y" style="padding:5px 10px;font-size:11px" data-zs="' + esc(z.id) + '">حفظ</button><button type="button" class="btn btn-r" style="padding:5px 10px;font-size:11px" data-zd="' + esc(z.id) + '">حذف</button></div></div>').join('') + '</div>' : '<p style="font-size:12px;color:#fca5a5;margin-top:10px">أضف فرعاً لهذه الولاية أولاً من تبويب الفروع.</p>') + '</div>';
+        document.getElementById('d-wilaya').value = adminDeliveryWilayaId;
+        if (adminDeliveryBranchId) document.getElementById('d-branch').value = adminDeliveryBranchId;
+        document.getElementById('d-wilaya').onchange = (e) => { adminDeliveryWilayaId = e.target.value; renderAdminTab(); };
+        document.getElementById('d-branch').onchange = (e) => { adminDeliveryBranchId = e.target.value; renderAdminTab(); };
+        document.getElementById('w-add').onclick = async () => {
+          const name = document.getElementById('w-name').value.trim();
+          if (!name) return;
+          const w = { id: 'wilaya_' + Date.now(), name };
+          WILAYAS.push(w);
+          await sbUpsert('wilayas', [{ id: w.id, name: w.name, sort_order: WILAYAS.length }]);
+          toast('تمت إضافة ولاية ' + name);
+          renderAll(); renderAdminTab();
+        };
+        const zAddBtn = document.getElementById('z-add');
+        if (zAddBtn) zAddBtn.onclick = async () => {
+          const name = document.getElementById('z-name').value.trim(), price = Number(document.getElementById('z-price').value);
+          if (!name || !Number.isFinite(price) || price < 0) return toast('أدخل اسم المنطقة وسعراً صحيحاً');
+          const z = { id: adminDeliveryBranchId + '__' + Date.now(), wilayaId: adminDeliveryWilayaId, branchId: adminDeliveryBranchId, name, price: Math.round(price) };
+          DELIVERY_ZONES.push(z);
+          await sbUpsert('delivery_zones', [{ id: z.id, wilaya_id: z.wilayaId, branch_id: z.branchId, name: z.name, price: z.price, sort_order: DELIVERY_ZONES.length }]);
+          toast('تمت إضافة منطقة ' + name);
+          renderAll(); renderAdminTab();
+        };
+        root.querySelectorAll('[data-zs]').forEach((btn) => btn.onclick = async () => {
+          const id = btn.dataset.zs, inp = root.querySelector('[data-zp="' + id + '"]'), z = DELIVERY_ZONES.find((x) => x.id === id);
+          if (!z || !inp || !(Number(inp.value) >= 0)) return;
+          z.price = Math.round(Number(inp.value));
+          await sbUpsert('delivery_zones', [{ id: z.id, wilaya_id: z.wilayaId, branch_id: z.branchId, name: z.name, price: z.price }]);
+          toast('تم حفظ سعر ' + z.name + ' (' + z.price + ' دج)');
+          updateCartUI();
+        });
+        root.querySelectorAll('[data-zd]').forEach((btn) => btn.onclick = async () => {
+          const id = btn.dataset.zd;
+          DELIVERY_ZONES = DELIVERY_ZONES.filter((x) => x.id !== id);
+          await sbDelete('delivery_zones', 'id', id);
+          toast('تم حذف المنطقة');
+          renderAll(); renderAdminTab();
+        });
+      } else if (adminTab === 'hours') {
+        root.innerHTML = '<div class="card"><strong>الإعدادات العامة وأوقات العمل</strong><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><label style="font-size:12px">واتساب الرئيسي<input id="s-wa" class="field" value="' + esc(SETTINGS.whatsappNumber) + '" /></label><label style="font-size:12px">تكلفة التوصيل (دج)<input id="s-fee" type="number" class="field" value="' + SETTINGS.deliveryFee + '" /></label><label style="font-size:12px">وقت الفتح<input id="s-open" type="time" class="field" value="' + esc(SETTINGS.openTime) + '" /></label><label style="font-size:12px">وقت الإغلاق<input id="s-close" type="time" class="field" value="' + esc(SETTINGS.closeTime) + '" /></label><label style="font-size:12px">الحالة العامة<select id="s-mode" class="field"><option value="auto">تلقائي</option><option value="open">مفتوح للكل</option><option value="closed">مغلق للكل</option></select></label><label style="font-size:12px">ملاحظة / سبب (اختياري)<input id="s-reason" class="field" value="' + esc(SETTINGS.reason) + '" /></label></div><button id="s-save" class="btn btn-y" type="button" style="margin-top:10px">حفظ الإعدادات في Supabase</button></div>';
+        document.getElementById('s-mode').value = SETTINGS.mode;
+        document.getElementById('s-save').onclick = async () => {
+          SETTINGS.whatsappNumber = document.getElementById('s-wa').value.trim() || SETTINGS.whatsappNumber;
+          SETTINGS.deliveryFee = Math.max(0, Number(document.getElementById('s-fee').value) || 0);
+          SETTINGS.openTime = document.getElementById('s-open').value || '11:00';
+          SETTINGS.closeTime = document.getElementById('s-close').value || '22:00';
+          SETTINGS.mode = document.getElementById('s-mode').value;
+          SETTINGS.reason = document.getElementById('s-reason').value.trim();
+          await sbUpsert('store_settings', [{ id: 'default', whatsapp_number: SETTINGS.whatsappNumber, delivery_fee: SETTINGS.deliveryFee, open_time: SETTINGS.openTime, close_time: SETTINGS.closeTime, mode: SETTINGS.mode, reason: SETTINGS.reason, branch_overrides: SETTINGS.branchOverrides || {} }]);
+          toast('تم حفظ الإعدادات سحابياً');
+          renderAll();
+        };
+      } else if (adminTab === 'stats') {
+        const now = new Date(), dayKey = now.toISOString().slice(0, 10), monthKey = now.toISOString().slice(0, 7);
+        const todayRev = ORDERS.filter((o) => String(o.createdAt).slice(0, 10) === dayKey).reduce((s, o) => s + o.total, 0);
+        const monthRev = ORDERS.filter((o) => String(o.createdAt).slice(0, 7) === monthKey).reduce((s, o) => s + o.total, 0);
+        const allRev = ORDERS.reduce((s, o) => s + o.total, 0);
+        root.innerHTML = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px"><div class="card"><div style="font-size:11px;color:#aaa">مداخيل اليوم</div><strong style="color:#f7e300;font-size:20px">' + todayRev + ' دج</strong></div><div class="card"><div style="font-size:11px;color:#aaa">مداخيل الشهر</div><strong style="color:#f7e300;font-size:20px">' + monthRev + ' دج</strong></div><div class="card"><div style="font-size:11px;color:#aaa">إجمالي المداخيل</div><strong style="color:#fff;font-size:20px">' + allRev + ' دج</strong></div><div class="card"><div style="font-size:11px;color:#aaa">عدد الطلبات</div><strong style="color:#fff;font-size:20px">' + ORDERS.length + '</strong></div></div>' + (ORDERS.length ? ORDERS.slice(0, 20).map((o) => '<div class="card" style="display:flex;justify-content:space-between;font-size:12px"><div><strong>' + esc(o.customerName) + '</strong> · ' + esc(o.branchName) + '<div style="color:#aaa">' + (o.items || []).map((i) => i.qty + '× ' + esc(i.ar)).join('، ') + '</div></div><strong style="color:#f7e300">' + o.total + ' دج</strong></div>').join('') : '<p style="color:#aaa;font-size:13px">لا توجد طلبات مسجلة بعد.</p>');
+      }
+    }
+
+    function renderAll() {
+      renderHeroAndStrip();
+      renderBranches();
+      renderFilterGrid();
+      renderMenu();
+      updateCartUI();
+    }
+
+    document.getElementById('hero-prev').onclick = () => { heroIdx = (heroIdx - 1 + Math.max(1, ITEMS.filter((m) => m.cat === 'offers').length)) % Math.max(1, ITEMS.filter((m) => m.cat === 'offers').length); renderHeroAndStrip(); };
+    document.getElementById('hero-next').onclick = () => { heroIdx++; renderHeroAndStrip(); };
+    document.getElementById('hero-add').onclick = () => {
+      const offers = ITEMS.filter((m) => m.cat === 'offers');
+      if (offers.length) addCart(offers[heroIdx % offers.length].id);
+    };
+    document.getElementById('change-branch-btn').onclick = () => { selectedBranchId = null; renderBranches(); };
+    function pickNearestByCoords(loc, label) {
+      let best = BRANCHES[0], bestDist = 1e9;
+      BRANCHES.forEach((b) => {
+        if (!b.location) return;
+        const d = Math.hypot(b.location.lat - loc.lat, b.location.lng - loc.lng);
+        if (d < bestDist) { bestDist = d; best = b; }
+      });
+      if (best) {
+        selectedBranchId = best.id;
+        renderBranches();
+        renderMenu();
+        toast((label ? label + ' — ' : '') + 'أقرب فرع إليك: ' + best.name);
+      }
+    }
+    const areaBox = document.getElementById('area-picker-box');
+    areaBox.innerHTML = '<div style="font-size:12px;font-weight:700;color:#f7e300;margin-bottom:8px">اختر منطقتك في عنابة لتحديد الفرع الأقرب فوراً:</div><div style="display:flex;flex-wrap:wrap;gap:6px">' + ANNABA_AREAS.map((a) => '<button type="button" class="btn btn-g" style="padding:5px 10px;font-size:12px" data-area-pick="' + a.id + '">' + esc(a.name) + '</button>').join('') + '</div>';
+    areaBox.querySelectorAll('[data-area-pick]').forEach((btn) => btn.onclick = () => {
+      const area = ANNABA_AREAS.find((a) => a.id === btn.dataset.areaPick);
+      if (!area) return;
+      document.getElementById('geo-notice').style.display = 'none';
+      pickNearestByCoords({ lat: area.lat, lng: area.lng }, area.name);
+    });
+    const cartAreaSel = document.getElementById('cart-area-select');
+    ANNABA_AREAS.forEach((a) => {
+      const o = document.createElement('option');
+      o.value = a.id; o.textContent = a.name;
+      cartAreaSel.appendChild(o);
+    });
+    function setCustomerLocation(loc, label) {
+      customerLoc = loc;
+      const st = document.getElementById('cart-loc-status');
+      if (loc) {
+        st.innerHTML = '📍 تم تثبيت الموقع: <a href="https://www.google.com/maps?q=' + loc.lat + ',' + loc.lng + '" target="_blank" rel="noopener noreferrer" style="color:#f7e300">' + loc.lat + ', ' + loc.lng + '</a>' + (label ? ' (' + esc(label) + ')' : '');
+      } else {
+        st.textContent = '';
+      }
+    }
+    cartAreaSel.onchange = () => {
+      const area = ANNABA_AREAS.find((a) => a.id === cartAreaSel.value);
+      if (area) setCustomerLocation({ lat: area.lat, lng: area.lng }, area.name);
+    };
+    document.getElementById('cart-loc-input').oninput = (e) => {
+      const loc = parseCoordsInput(e.target.value);
+      if (loc) setCustomerLocation(loc);
+    };
+    document.getElementById('cart-loc-btn').onclick = () => {
+      document.getElementById('cart-loc-status').textContent = 'جاري تحديد موقعك...';
+      requestSafeLocation(
+        (loc) => setCustomerLocation(loc, 'GPS'),
+        (msg, inFrame) => {
+          document.getElementById('cart-loc-status').innerHTML = esc(msg) + (inFrame ? ' <a href="' + esc(window.location.href) + '" target="_blank" rel="noopener noreferrer" style="color:#f7e300;text-decoration:underline">فتح في نافذة مستقلة</a>' : '');
+        }
+      );
+    };
+    document.getElementById('area-toggle-btn').onclick = () => {
+      areaBox.style.display = areaBox.style.display === 'none' ? 'block' : 'none';
+    };
+    document.getElementById('gps-btn').onclick = () => {
+      const notice = document.getElementById('geo-notice');
+      notice.style.display = 'none';
+      requestSafeLocation(
+        (loc) => pickNearestByCoords(loc),
+        (msg, inFrame) => {
+          notice.style.display = 'block';
+          notice.innerHTML = esc(msg) + (inFrame ? ' <a href="' + esc(window.location.href) + '" target="_blank" rel="noopener noreferrer" style="color:#0a0a0a;background:#f7e300;padding:3px 8px;border-radius:6px;margin-right:6px;text-decoration:none;display:inline-block">فتح في نافذة مستقلة</a>' : '');
+          areaBox.style.display = 'block';
+        }
+      );
+    };
+
+    document.getElementById('filter-toggle').onclick = () => document.getElementById('filter-panel').classList.toggle('open');
+    document.getElementById('filter-done').onclick = () => document.getElementById('filter-panel').classList.remove('open');
+    document.getElementById('filter-all').onclick = () => { selectedCats = []; document.getElementById('active-cat-label').textContent = 'جميع الأقسام'; renderFilterGrid(); renderMenu(); };
+    document.getElementById('search-input').oninput = (e) => { query = e.target.value; renderMenu(); };
+    document.getElementById('cart-open').onclick = () => document.getElementById('cart-bg').classList.add('open');
+    document.getElementById('cart-close').onclick = () => document.getElementById('cart-bg').classList.remove('open');
+    document.getElementById('cart-bg').onclick = (e) => { if (e.target.id === 'cart-bg') document.getElementById('cart-bg').classList.remove('open'); };
+    document.getElementById('menu-wilaya').onchange = (e) => {
+      selectedWilayaId = e.target.value;
+      selectedBranchId = null;
+      renderBranches();
+    };
+    document.getElementById('f-wilaya').onchange = () => {
+      syncCartBranchOptions(false);
+      updateCartUI();
+    };
+    document.getElementById('f-branch').onchange = () => {
+      syncCartZoneOptions(false);
+      updateCartUI();
+    };
+    document.getElementById('f-zone').onchange = () => {
+      syncCartZoneOptions(true);
+      updateCartUI();
+    };
+
+    function checkAdminHash() {
+      if (window.location.hash.toLowerCase() === '#admin') {
+        document.getElementById('admin-bg').classList.add('open');
+      }
+    }
+    function closeAdminModal() {
+      document.getElementById('admin-bg').classList.remove('open');
+      if (window.location.hash.toLowerCase() === '#admin') {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+    }
+    function submitAdminLogin() {
+      const passEl = document.getElementById('admin-pass');
+      if (passEl.value !== 'askim.food') return toast('كلمة السر غير صحيحة');
+      passEl.value = '';
+      document.getElementById('admin-login').style.display = 'none';
+      document.getElementById('admin-content').style.display = 'block';
+      renderAdminTab();
+    }
+    window.addEventListener('hashchange', checkAdminHash);
+    checkAdminHash();
+    document.getElementById('admin-close').onclick = closeAdminModal;
+    document.getElementById('admin-login-btn').onclick = submitAdminLogin;
+    document.getElementById('admin-pass').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        submitAdminLogin();
+      }
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.getElementById('admin-bg').classList.contains('open')) {
+        closeAdminModal();
+      }
+    });
+    document.querySelectorAll('.tab').forEach((t) => t.onclick = () => {
+      adminTab = t.dataset.tab;
+      document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('active', x === t));
+      renderAdminTab();
+    });
+
+    document.getElementById('lightbox-close').onclick = () => document.getElementById('lightbox').classList.remove('open');
+    document.getElementById('lightbox').onclick = (e) => { if (e.target.id === 'lightbox') document.getElementById('lightbox').classList.remove('open'); };
+
+    document.getElementById('order-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const entries = Object.entries(cart).filter(([, q]) => q > 0);
+      const wId = document.getElementById('f-wilaya').value;
+      const wObj = WILAYAS.find((w) => w.id === wId);
+      const bName = document.getElementById('f-branch').value.trim();
+      const zId = document.getElementById('f-zone').value;
+      const zObj = DELIVERY_ZONES.find((z) => z.id === zId);
+      const cName = document.getElementById('f-name').value.trim();
+      const cPhone = document.getElementById('f-phone').value.trim();
+      const cAddr = document.getElementById('f-addr').value.trim();
+      const br = BRANCHES.find((b) => b.name === bName);
+      const hasZones = br && zonesForBranch(br.id).length > 0;
+      if (!entries.length || !bName || (hasZones && !zObj) || !cName || !cPhone || !cAddr) return toast('املأ كل البيانات واختر الولاية والفرع والمنطقة');
+      let sub = 0;
+      const itemSnap = [];
+      const lines = entries.map(([id, q]) => {
+        const it = ITEMS.find((x) => x.id === Number(id));
+        sub += it.price * q;
+        itemSnap.push({ id: it.id, ar: it.ar, fr: it.fr, price: it.price, qty: q });
+        return '• ' + q + ' × ' + it.ar + ' = ' + (it.price * q) + ' دج';
+      }).join('\n');
+      const fee = zObj ? zObj.price : SETTINGS.deliveryFee;
+      const orderRow = {
+        id: 'ord_' + Date.now(),
+        created_at: new Date().toISOString(),
+        wilaya_name: wObj ? wObj.name : null,
+        zone_name: zObj ? zObj.name : null,
+        branch_id: br ? br.id : 'custom',
+        branch_name: bName,
+        customer_name: cName,
+        customer_phone: cPhone,
+        address: cAddr,
+        items: itemSnap,
+        subtotal: sub,
+        delivery_fee: fee,
+        total: sub + fee
+      };
+      ORDERS.unshift({ ...orderRow, createdAt: orderRow.created_at, wilayaName: wObj ? wObj.name : '', zoneName: zObj ? zObj.name : '', branchId: orderRow.branch_id, branchName: bName, customerName: cName, customerPhone: cPhone, deliveryFee: fee });
+      await sbUpsert('orders', [orderRow]);
+      const locText = customerLoc ? '\nالموقع على خرائط جوجل: https://www.google.com/maps?q=' + customerLoc.lat + ',' + customerLoc.lng : '';
+      const msg = '*طلب جديد - أشكيم فود*\n' + (wObj ? ('الولاية: ' + wObj.name + '\n') : '') + 'الفرع: ' + bName + '\n' + (zObj ? ('المنطقة: ' + zObj.name + '\n') : '') + '\n' + lines + '\n\nالمجموع الفرعي: ' + sub + ' دج\nتكلفة التوصيل: ' + fee + ' دج\nالمجموع الإجمالي: ' + (sub + fee) + ' دج\n\nالاسم: ' + cName + '\nالهاتف: ' + cPhone + '\nالعنوان: ' + cAddr + locText;
+      const a = document.createElement('a');
+      a.href = 'https://wa.me/' + SETTINGS.whatsappNumber + '?text=' + encodeURIComponent(msg);
+      a.target = '_blank'; a.rel = 'noopener noreferrer'; a.click();
+      toast('تم تسجيل الطلب وإرساله عبر واتساب');
+    };
+
+    renderAll();
+    loadFromSupabase();
+    setInterval(loadFromSupabase, 15000);
+  </script>
+</body>
+</html>

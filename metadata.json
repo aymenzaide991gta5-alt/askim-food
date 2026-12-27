@@ -1,0 +1,6 @@
+{
+  "name": "أشكيم فود | Askim Food - عنابة",
+  "description": "القائمة الرسمية الكاملة لمطعم أشكيم فود في عنابة (الحجار وسيدي عمار) مع سلة الطلبات والتوصيل عبر واتساب ولوحة الإدارة.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

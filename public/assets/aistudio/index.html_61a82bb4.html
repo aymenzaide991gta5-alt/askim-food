@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>أشكيم فود | Askim Food - عنابة</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+body{font-family:Cairo,Tahoma,sans-serif}
+.btn{border-radius:.6rem;font-weight:700;padding:.55rem 1rem}
+.inp{width:100%;border:1px solid #d6d3d1;border-radius:.6rem;padding:.55rem .75rem;background:#fff;color:#000}
+.stripe{height:14px;background:repeating-linear-gradient(-45deg,#e8590c 0 18px,#000 18px 36px)}
+</style>
+</head>
+<body class="bg-white text-black">
+
+<header class="sticky top-0 z-30 bg-black text-white">
+  <div class="max-w-6xl mx-auto flex items-center justify-between p-3">
+    <a href="#" class="text-xl font-black">أشكيم فود <span dir="ltr" class="text-orange-500">Askim Food</span></a>
+    <button onclick="openBox('cartBox')" class="btn bg-orange-600">🛒 السلة (<span id="count">0</span>)</button>
+  </div>
+</header>
+
+<section class="bg-orange-600 text-white">
+  <div class="max-w-6xl mx-auto px-4 py-10 grid md:grid-cols-2 gap-6 items-center">
+    <div>
+      <h1 class="text-4xl md:text-6xl font-black leading-tight">عرض 100 ألف يشبّعك</h1>
+      <p class="mt-3 text-lg">غاليت مكسيكان + غاليت دجاج + مشروب 1 لتر بـ 1000 دج</p>
+      <div class="mt-5 flex flex-wrap gap-3">
+        <button onclick="add(1)" class="btn bg-black">أضف العرض إلى السلة</button>
+        <a href="#menu" class="btn bg-white text-black">شاهد القائمة</a>
+      </div>
+    </div>
+    <ul class="bg-black rounded-2xl p-5 space-y-2">
+      <li>🕚 مفتوح يومياً من 11:00 إلى 22:00 <b id="openState"></b></li>
+      <li>🛵 التوصيل ابتداءً من 100 دج</li>
+      <li>📍 الحجار (الطريق الوطني N21): <a dir="ltr" class="underline" href="tel:0655717523">0655717523</a></li>
+      <li>📍 سيدي عمار: <a dir="ltr" class="underline" href="tel:0672944128">0672944128</a></li>
+      <li>💬 واتساب الطلبات: <a dir="ltr" class="underline" target="_blank" href="https://wa.me/213557005094">0557005094</a></li>
+    </ul>
+  </div>
+</section>
+<div class="stripe"></div>
+
+<main id="menu" class="max-w-6xl mx-auto px-4 py-8">
+  <h2 class="text-3xl font-black">القائمة</h2>
+  <p class="text-stone-600 text-sm">الأسعار تقديرية والصور توضيحية.</p>
+  <div id="filters" class="flex gap-2 overflow-x-auto py-4"></div>
+  <div id="grid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+</main>
+
+<footer class="bg-black text-white text-center p-6 pb-24">
+  <p>التوصيل لبلديات عنابة والمناطق المجاورة: الحجار، سيدي عمار، البوني، الذرعان، شبيطة وغيرها.</p>
+  <button onclick="openBox('adminBox');renderAdmin()" class="mt-4 text-xs text-stone-400 underline">دخول الإدارة (Admin)</button>
+</footer>
+
+<div id="toast" class="hidden fixed bottom-4 inset-x-4 mx-auto max-w-xs z-50 bg-black text-white text-center rounded-xl p-3"></div>
+
+<div id="cartBox" class="hidden fixed inset-0 z-40 bg-black/60 overflow-y-auto p-3">
+  <div class="bg-white rounded-2xl max-w-md mx-auto p-4 space-y-3">
+    <div class="flex justify-between"><h3 class="text-xl font-black">سلتك</h3><button onclick="closeBox('cartBox')">✕ إغلاق</button></div>
+    <div id="items"></div>
+    <p>المجموع الفرعي: <b id="sub"></b></p>
+    <p>المجموع مع أدنى تكلفة توصيل (100 دج): <b id="total" class="text-orange-600 text-xl"></b></p>
+    <select id="branch" class="inp"><option value="">اختر الفرع الأقرب</option><option>الحجار</option><option>سيدي عمار</option></select>
+    <input id="name" class="inp" placeholder="الاسم">
+    <input id="phone" class="inp" type="tel" placeholder="رقم هاتفك">
+    <textarea id="address" class="inp" rows="2" placeholder="العنوان: البلدية، الحي، معلم قريب"></textarea>
+    <a id="send" target="_blank" rel="noopener" href="#" onclick="return sendOrder()" class="btn block text-center bg-green-600 text-white">إرسال الطلب عبر واتساب</a>
+  </div>
+</div>
+
+<div id="adminBox" class="hidden fixed inset-0 z-40 bg-black/60 overflow-y-auto p-3">
+  <div class="bg-white rounded-2xl max-w-lg mx-auto p-4 space-y-3">
+    <div class="flex justify-between"><h3 class="text-xl font-black">لوحة الإدارة</h3><button onclick="closeBox('adminBox')">✕ إغلاق</button></div>
+    <div id="login" class="space-y-2">
+      <input id="pass" type="password" class="inp" placeholder="كلمة السر">
+      <button onclick="login()" class="btn bg-black text-white">دخول</button>
+    </div>
+    <div id="panel" class="hidden space-y-3">
+      <div class="grid grid-cols-2 gap-2">
+        <input id="nAr" class="inp" placeholder="الاسم بالعربية">
+        <input id="nFr" class="inp" placeholder="Nom en français">
+        <input id="nPrice" class="inp" type="number" min="1" placeholder="السعر (دج)">
+        <select id="nCat" class="inp"></select>
+        <input id="nImg" class="inp col-span-2" placeholder="رابط الصورة (اختياري)">
+      </div>
+      <button onclick="addDish()" class="btn bg-orange-600 text-white">إضافة وجبة</button>
+      <div id="rows"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const CATS={offers:'العروض',tacos:'طاكوس',galette:'غاليت',burger:'برغر',other:'سندويتشات وأخرى'};
+const U=id=>`https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=600&q=75`;
+const D=(id,cat,ar,fr,price,img)=>({id,cat,ar,fr,price,img:U(img)});
+const DEFAULTS=[
+ D(1,'offers','عرض 100 ألف','Galette mexicaine + galette poulet + boisson 1L',1000,'1594212699903-ec8a3eca50f5'),
+ D(2,'tacos','طاكوس كرسبي','Tacos crispy',450,'1551504734-5ee1c4a1479b'),
+ D(3,'tacos','طاكوس غراتيني 3 أجبان','Tacos gratiné 3 fromages',600,'1565299585323-38d6b0865b47'),
+ D(4,'galette','غاليت مكسيكان','Galette mexicaine',450,'1626700051175-6818013e1d4f'),
+ D(5,'galette','غاليت دجاج','Galette poulet',400,'1626700051175-6818013e1d4f'),
+ D(6,'burger','همبرغر','Hamburger',350,'1568901346375-23c9450c58cd'),
+ D(7,'other','ساندويتش كبدة','Sandwich foie',400,'1553909489-cd47e0907980'),
+ D(8,'other','ساندويتش دجاج','Sandwich poulet',350,'1528735602780-2552fd46c7af'),
+ D(9,'other','تشيلي بوكس','Chili Box',550,'1573080496219-bb080dd4f877')];
+
+const $=id=>document.getElementById(id);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('تعذر الحفظ في هذا المتصفح')}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let menu=load('askimMenu',DEFAULTS), cart=load('askimCart',{}), filter='all', timer;
+
+function toast(t){$('toast').textContent=t;$('toast').classList.remove('hidden');clearTimeout(timer);timer=setTimeout(()=>$('toast').classList.add('hidden'),2200)}
+function openBox(id){$(id).classList.remove('hidden');document.body.style.overflow='hidden'}
+function closeBox(id){$(id).classList.add('hidden');document.body.style.overflow=''}
+
+function renderMenu(){
+  $('filters').innerHTML=Object.entries({all:'الكل',...CATS}).map(([k,v])=>
+   `<button onclick="filter='${k}';renderMenu()" class="btn whitespace-nowrap ${filter===k?'bg-orange-600 text-white':'bg-stone-100'}">${v}</button>`).join('');
+  const list=menu.filter(m=>filter==='all'||m.cat===filter);
+  $('grid').innerHTML=list.map(m=>`
+   <article class="border-2 border-black rounded-2xl overflow-hidden flex flex-col">
+    <div class="h-44 bg-orange-100 relative flex items-center justify-center text-6xl">🍔
+     <img src="${esc(m.img)}" alt="${esc(m.ar)}" loading="lazy" onerror="this.remove()" class="absolute inset-0 w-full h-full object-cover"></div>
+    <div class="p-4 flex-1 flex flex-col">
+     <h3 class="text-xl font-black">${esc(m.ar)}</h3>
+     <p dir="ltr" class="text-right text-stone-500 text-sm flex-1">${esc(m.fr)}</p>
+     <div class="flex justify-between items-center mt-3">
+      <b class="text-orange-600 text-xl">${m.price} دج</b>
+      <button onclick="add(${m.id})" class="btn bg-black text-white">أضف +</button>
+     </div></div></article>`).join('')||'<p>لا توجد وجبات في هذا القسم حالياً.</p>';
+}
+
+const lines=()=>menu.filter(m=>cart[m.id]).map(m=>({...m,q:cart[m.id]}));
+const subtotal=()=>lines().reduce((s,m)=>s+m.price*m.q,0);
+function add(id){if(!menu.some(m=>m.id===id))return toast('هذه الوجبة غير متوفرة');cart[id]=(cart[id]||0)+1;renderCart();toast('أضيفت إلى السلة')}
+function qty(id,d){cart[id]+=d;if(cart[id]<1)delete cart[id];renderCart()}
+function renderCart(){
+  save('askimCart',cart);
+  const l=lines(), s=subtotal();
+  $('count').textContent=l.reduce((a,m)=>a+m.q,0);
+  $('items').innerHTML=l.map(m=>`<div class="flex justify-between items-center border-b py-2 gap-2">
+    <span class="flex-1">${esc(m.ar)}<br><small>${m.price*m.q} دج</small></span>
+    <button class="btn bg-stone-100" onclick="qty(${m.id},-1)">−</button><b>${m.q}</b>
+    <button class="btn bg-stone-100" onclick="qty(${m.id},1)">+</button></div>`).join('')||'<p>السلة فارغة. أضف وجبة من القائمة.</p>';
+  $('sub').textContent=s+' دج';
+  $('total').textContent=(s?s+100:0)+' دج';
+}
+function sendOrder(){
+  const b=$('branch').value,n=$('name').value.trim(),p=$('phone').value.trim(),a=$('address').value.trim();
+  if(!lines().length){toast('السلة فارغة');return false}
+  if(!b||!n||!p||!a){toast('اختر الفرع واملأ الاسم والهاتف والعنوان');return false}
+  const msg=['*طلب جديد - أشكيم فود*','الفرع: '+b,'',
+    ...lines().map(m=>`• ${m.q} × ${m.ar} (${m.fr}) = ${m.price*m.q} دج`),'',
+    'المجموع الفرعي: '+subtotal()+' دج','التوصيل: ابتداءً من 100 دج',
+    'المجموع الإجمالي (قبل تأكيد التوصيل): '+(subtotal()+100)+' دج','',
+    'الاسم: '+n,'الهاتف: '+p,'العنوان: '+a].join('\n');
+  $('send').href='https://wa.me/213557005094?text='+encodeURIComponent(msg);
+  return true;
+}
+
+// الإدارة: الحماية هنا شكلية فقط لأن كلمة السر ظاهرة في الكود
+let admin=false;
+function login(){
+  if($('pass').value!=='1234')return toast('كلمة السر غير صحيحة');
+  admin=true;$('pass').value='';renderAdmin();
+}
+function renderAdmin(){
+  $('login').classList.toggle('hidden',admin);$('panel').classList.toggle('hidden',!admin);
+  if(!admin)return;
+  $('nCat').innerHTML=Object.entries(CATS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+  $('rows').innerHTML=menu.map(m=>`<div class="flex items-center gap-2 border-b py-2">
+    <span class="flex-1">${esc(m.ar)}</span>
+    <input type="number" min="1" value="${m.price}" onchange="setPrice(${m.id},this.value)" class="inp" style="width:6rem">
+    <button onclick="removeDish(${m.id},this)" class="text-red-600 font-bold">حذف</button></div>`).join('');
+}
+function commit(t){save('askimMenu',menu);renderMenu();renderCart();renderAdmin();toast(t)}
+function setPrice(id,v){const p=Number(v);if(!(p>0)){renderAdmin();return toast('أدخل سعراً صحيحاً')}menu.find(m=>m.id===id).price=p;commit('تم تحديث السعر')}
+function removeDish(id,btn){
+  if(btn.textContent!=='تأكيد الحذف'){btn.textContent='تأكيد الحذف';return}
+  menu=menu.filter(m=>m.id!==id);delete cart[id];commit('تم حذف الوجبة');
+}
+function addDish(){
+  const ar=$('nAr').value.trim(),price=Number($('nPrice').value);
+  if(!ar||!(price>0))return toast('اكتب اسم الوجبة وسعرها');
+  menu.push({id:Date.now(),cat:$('nCat').value,ar,fr:$('nFr').value.trim(),price,img:$('nImg').value.trim()});
+  ['nAr','nFr','nPrice','nImg'].forEach(i=>$(i).value='');
+  commit('تمت إضافة الوجبة');
+}
+
+const hour=Number(new Intl.DateTimeFormat('en-GB',{hour:'2-digit',hourCycle:'h23',timeZone:'Africa/Algiers'}).format(new Date()));
+$('openState').textContent=hour>=11&&hour<22?'(مفتوح الآن)':'(مغلق الآن)';
+renderMenu();renderCart();
+</script>
+</body>
+</html>
