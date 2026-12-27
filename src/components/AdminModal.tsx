@@ -1,6 +1,8 @@
 import { FormEvent, useEffect, useState } from 'react';
 import {
   Download,
+  Eye,
+  EyeOff,
   MapPin,
   Pencil,
   Plus,
@@ -127,6 +129,10 @@ export function AdminModal({
   const [confirmAdminPassword, setConfirmAdminPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
   const [changePasswordError, setChangePasswordError] = useState<string | null>(null);
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
+  const [showOldPassword, setShowOldPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [activeTab, setActiveTab] = useState<AdminTab>('items');
 
   // --- Items tab state ---
@@ -514,17 +520,34 @@ export function AdminModal({
                   <label htmlFor="admin-pass" className="block text-xs font-bold text-neutral-300 mb-1">
                     كلمة السر
                   </label>
-                  <input
-                    id="admin-pass"
-                    type="password"
-                    value={password}
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      setLoginError(null);
-                    }}
-                    placeholder="أدخل كلمة السر"
-                    className="w-full rounded-lg border border-white/15 bg-[#1d1d1d] px-3 py-2.5 text-sm text-white focus:border-[#f7e300] focus:outline-none"
-                  />
+                  <div className="relative">
+                    <input
+                      id="admin-pass"
+                      data-testid="admin-login-pass-input"
+                      type={showLoginPassword ? 'text' : 'password'}
+                      value={password}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        setLoginError(null);
+                      }}
+                      placeholder="أدخل كلمة السر"
+                      className="w-full rounded-lg border border-white/15 bg-[#1d1d1d] py-2.5 pr-3 pl-10 text-sm text-white focus:border-[#f7e300] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      data-testid="toggle-login-password-btn"
+                      onClick={() => setShowLoginPassword((prev) => !prev)}
+                      aria-label={showLoginPassword ? 'إخفاء كلمة السر' : 'إظهار كلمة السر'}
+                      title={showLoginPassword ? 'إخفاء كلمة السر' : 'إظهار كلمة السر'}
+                      className="absolute left-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-neutral-400 hover:text-[#f7e300] cursor-pointer"
+                    >
+                      {showLoginPassword ? (
+                        <EyeOff className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
                 </div>
                 {loginError && (
                   <p role="alert" className="text-xs font-bold text-red-400">
@@ -576,54 +599,102 @@ export function AdminModal({
                   <label htmlFor="admin-old-pass" className="block text-xs font-bold text-neutral-300 mb-1">
                     كلمة السر القديمة
                   </label>
-                  <input
-                    id="admin-old-pass"
-                    data-testid="admin-old-pass-input"
-                    type="password"
-                    value={oldPassword}
-                    onChange={(e) => {
-                      setOldPassword(e.target.value);
-                      setChangePasswordError(null);
-                    }}
-                    placeholder="أدخل كلمة السر القديمة"
-                    className="w-full rounded-lg border border-white/15 bg-[#121212] px-3 py-2.5 text-sm text-white focus:border-[#f7e300] focus:outline-none"
-                  />
+                  <div className="relative">
+                    <input
+                      id="admin-old-pass"
+                      data-testid="admin-old-pass-input"
+                      type={showOldPassword ? 'text' : 'password'}
+                      value={oldPassword}
+                      onChange={(e) => {
+                        setOldPassword(e.target.value);
+                        setChangePasswordError(null);
+                      }}
+                      placeholder="أدخل كلمة السر القديمة"
+                      className="w-full rounded-lg border border-white/15 bg-[#121212] py-2.5 pr-3 pl-10 text-sm text-white focus:border-[#f7e300] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      data-testid="toggle-old-password-btn"
+                      onClick={() => setShowOldPassword((prev) => !prev)}
+                      aria-label={showOldPassword ? 'إخفاء كلمة السر القديمة' : 'إظهار كلمة السر القديمة'}
+                      title={showOldPassword ? 'إخفاء كلمة السر القديمة' : 'إظهار كلمة السر القديمة'}
+                      className="absolute left-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-neutral-400 hover:text-[#f7e300] cursor-pointer"
+                    >
+                      {showOldPassword ? (
+                        <EyeOff className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
                 </div>
 
                 <div>
                   <label htmlFor="admin-new-pass" className="block text-xs font-bold text-neutral-300 mb-1">
                     كلمة السر الجديدة
                   </label>
-                  <input
-                    id="admin-new-pass"
-                    data-testid="admin-new-pass-input"
-                    type="password"
-                    value={newAdminPassword}
-                    onChange={(e) => {
-                      setNewAdminPassword(e.target.value);
-                      setChangePasswordError(null);
-                    }}
-                    placeholder="أدخل كلمة السر الجديدة"
-                    className="w-full rounded-lg border border-white/15 bg-[#121212] px-3 py-2.5 text-sm text-white focus:border-[#f7e300] focus:outline-none"
-                  />
+                  <div className="relative">
+                    <input
+                      id="admin-new-pass"
+                      data-testid="admin-new-pass-input"
+                      type={showNewPassword ? 'text' : 'password'}
+                      value={newAdminPassword}
+                      onChange={(e) => {
+                        setNewAdminPassword(e.target.value);
+                        setChangePasswordError(null);
+                      }}
+                      placeholder="أدخل كلمة السر الجديدة"
+                      className="w-full rounded-lg border border-white/15 bg-[#121212] py-2.5 pr-3 pl-10 text-sm text-white focus:border-[#f7e300] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      data-testid="toggle-new-password-btn"
+                      onClick={() => setShowNewPassword((prev) => !prev)}
+                      aria-label={showNewPassword ? 'إخفاء كلمة السر الجديدة' : 'إظهار كلمة السر الجديدة'}
+                      title={showNewPassword ? 'إخفاء كلمة السر الجديدة' : 'إظهار كلمة السر الجديدة'}
+                      className="absolute left-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-neutral-400 hover:text-[#f7e300] cursor-pointer"
+                    >
+                      {showNewPassword ? (
+                        <EyeOff className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
                 </div>
 
                 <div>
                   <label htmlFor="admin-confirm-pass" className="block text-xs font-bold text-neutral-300 mb-1">
                     تأكيد كلمة السر الجديدة
                   </label>
-                  <input
-                    id="admin-confirm-pass"
-                    data-testid="admin-confirm-pass-input"
-                    type="password"
-                    value={confirmAdminPassword}
-                    onChange={(e) => {
-                      setConfirmAdminPassword(e.target.value);
-                      setChangePasswordError(null);
-                    }}
-                    placeholder="أعد كتابة كلمة السر الجديدة"
-                    className="w-full rounded-lg border border-white/15 bg-[#121212] px-3 py-2.5 text-sm text-white focus:border-[#f7e300] focus:outline-none"
-                  />
+                  <div className="relative">
+                    <input
+                      id="admin-confirm-pass"
+                      data-testid="admin-confirm-pass-input"
+                      type={showConfirmPassword ? 'text' : 'password'}
+                      value={confirmAdminPassword}
+                      onChange={(e) => {
+                        setConfirmAdminPassword(e.target.value);
+                        setChangePasswordError(null);
+                      }}
+                      placeholder="أعد كتابة كلمة السر الجديدة"
+                      className="w-full rounded-lg border border-white/15 bg-[#121212] py-2.5 pr-3 pl-10 text-sm text-white focus:border-[#f7e300] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      data-testid="toggle-confirm-password-btn"
+                      onClick={() => setShowConfirmPassword((prev) => !prev)}
+                      aria-label={showConfirmPassword ? 'إخفاء تأكيد كلمة السر' : 'إظهار تأكيد كلمة السر'}
+                      title={showConfirmPassword ? 'إخفاء تأكيد كلمة السر' : 'إظهار تأكيد كلمة السر'}
+                      className="absolute left-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-neutral-400 hover:text-[#f7e300] cursor-pointer"
+                    >
+                      {showConfirmPassword ? (
+                        <EyeOff className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
                 </div>
 
                 {changePasswordError && (
@@ -1684,6 +1755,7 @@ export function AdminModal({
               <AdminInfoTab
                 menu={menu}
                 categories={categories}
+                wilayas={wilayas}
                 branches={branches}
                 orders={orders}
                 likes={likes}
@@ -1697,6 +1769,7 @@ export function AdminModal({
             {/* ==================== TAB 5: REVENUE ==================== */}
             {activeTab === 'revenue' && (
               <AdminRevenueTab
+                wilayas={wilayas}
                 branches={branches}
                 orders={orders}
               />

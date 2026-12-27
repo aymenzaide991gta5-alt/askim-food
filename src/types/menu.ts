@@ -193,6 +193,8 @@ export interface ItemComment {
   heartedByMe: boolean;
   ownerHearted: boolean;
   replies: CommentReply[];
+  wilayaId?: string;
+  wilayaName?: string;
 }
 
 export type CommentsMap = Record<number, ItemComment[]>;
@@ -228,6 +230,6 @@ export interface EvaluatedStoreStatus {
 export interface EvaluatedBranchStatus extends EvaluatedStoreStatus {
   branchId: string;
   branchName: string;
-  source: 'global' | 'branch' | 'schedule';
+  source: 'global' | 'wilaya' | 'branch' | 'schedule';
 }
 

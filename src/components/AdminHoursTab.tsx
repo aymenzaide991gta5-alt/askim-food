@@ -5,6 +5,8 @@ import {
   Clock,
   DoorClosed,
   DoorOpen,
+  Globe,
+  Info,
   MapPin,
   MessageCircle,
   Save,
@@ -23,6 +25,8 @@ import {
   evaluateAllBranchStatuses,
   getStoreDeliveryFee,
   getStoreWhatsappNumber,
+  getWilayaOverrideKey,
+  getWilayaStatusOverride,
   sanitizeWhatsappNumber,
   summarizeOverallStoreStatus,
 } from '../utils/store';
@@ -40,9 +44,18 @@ const GLOBAL_MODE_OPTIONS: {
   label: string;
   desc: string;
 }[] = [
-  { id: 'auto', label: 'تلقائي حسب الأوقات', desc: 'يفتح ويغلق تلقائياً حسب أوقات الولاية أو العام' },
-  { id: 'open', label: 'مفتوح للكل', desc: 'يفتح جميع الفروع دفعة واحدة' },
-  { id: 'closed', label: 'مغلق للكل', desc: 'يغلق جميع الفروع ويوقف الطلبات' },
+  { id: 'auto', label: 'تلقائي للكل', desc: 'حسب أوقات كل ولاية' },
+  { id: 'open', label: 'فتح جميع الفروع', desc: 'يفتح فروع كل الولايات فوراً' },
+  { id: 'closed', label: 'إغلاق جميع الفروع', desc: 'يغلق فروع كل الولايات فوراً' },
+];
+
+const WILAYA_MODE_OPTIONS: {
+  id: StoreStatusMode;
+  label: string;
+}[] = [
+  { id: 'auto', label: 'تلقائي حسب الأوقات' },
+  { id: 'open', label: 'مفتوحة' },
+  { id: 'closed', label: 'مغلقة' },
 ];
 
 const BRANCH_MODE_OPTIONS: {
@@ -75,10 +88,6 @@ export function AdminHoursTab({
     deliveryFee: getStoreDeliveryFee(settings),
     branchOverrides: settings.branchOverrides ?? {},
   });
-  const [whatsappInput, setWhatsappInput] = useState<string>(() => getStoreWhatsappNumber(settings));
-  const [deliveryFeeInput, setDeliveryFeeInput] = useState<string>(() =>
-    String(getStoreDeliveryFee(settings))
-  );
 
   // Keep selectedWilayaId valid if wilayas list changes
   useEffect(() => {
@@ -118,8 +127,6 @@ export function AdminHoursTab({
       deliveryFee: getStoreDeliveryFee(settings),
       branchOverrides: settings.branchOverrides ?? {},
     });
-    setWhatsappInput(getStoreWhatsappNumber(settings));
-    setDeliveryFeeInput(String(getStoreDeliveryFee(settings)));
   }, [settings]);
 
   const wilayaBranches = useMemo(
@@ -127,7 +134,7 @@ export function AdminHoursTab({
     [branches, activeWilaya]
   );
 
-  // Live preview using the draft Wilaya hours
+  // Live preview using the draft Wilaya hours & overrides
   const previewWilayas = useMemo(
     () =>
       wilayas.map((w) =>
@@ -147,21 +154,74 @@ export function AdminHoursTab({
     [wilayas, activeWilaya?.id, wilayaOpenTime, wilayaCloseTime, wilayaWhatsapp, wilayaMinFee]
   );
 
-  const branchPreviewMap = evaluateAllBranchStatuses(draft, branches, undefined, previewWilayas);
-  const overallPreview = summarizeOverallStoreStatus(draft, wilayaBranches, branchPreviewMap);
+  const previewActiveWilaya = useMemo(
+    () => previewWilayas.find((w) => w.id === activeWilaya?.id) ?? activeWilaya,
+    [previewWilayas, activeWilaya]
+  );
 
-  function handleGlobalModeChange(mode: StoreStatusMode) {
+  const activeWilayaOverride = getWilayaStatusOverride(draft, activeWilaya?.id);
+  const branchPreviewMap = evaluateAllBranchStatuses(draft, branches, undefined, previewWilayas);
+  const overallPreview = summarizeOverallStoreStatus(
+    draft,
+    wilayaBranches,
+    branchPreviewMap,
+    undefined,
+    previewActiveWilaya
+  );
+
+  // Summary across all wilayas so the seller sees Annaba closed / Guelma open at a glance
+  const allWilayaStatusBadges = useMemo(
+    () =>
+      previewWilayas.map((w) => {
+        const wBranches = getBranchesForWilaya(branches, w.id);
+        const st = summarizeOverallStoreStatus(draft, wBranches, branchPreviewMap, undefined, w);
+        return { wilaya: w, isOpen: st.isOpen, branchCount: wBranches.length };
+      }),
+    [previewWilayas, branches, draft, branchPreviewMap]
+  );
+
+  function handleGlobalMasterMode(mode: StoreStatusMode) {
     setDraft((prev) => {
       if (mode === 'open' || mode === 'closed') {
+        // One click flips ALL branches across ALL wilayas by clearing per-wilaya/per-branch overrides
         return {
           ...prev,
           mode,
           branchOverrides: {},
         };
       }
+      // Back to auto: clear wilaya/branch overrides so every wilaya follows its own schedule
       return {
         ...prev,
-        mode,
+        mode: 'auto',
+        branchOverrides: {},
+      };
+    });
+  }
+
+  function updateWilayaOverride(wilayaId: string, patch: Partial<BranchStatusOverride>) {
+    const key = getWilayaOverrideKey(wilayaId);
+    const wBranches = getBranchesForWilaya(branches, wilayaId);
+    setDraft((prev) => {
+      const current = getWilayaStatusOverride(prev, wilayaId);
+      const nextMode = patch.mode ?? current.mode;
+      const nextReason = patch.reason !== undefined ? patch.reason : current.reason;
+      const nextOverrides: Record<string, BranchStatusOverride> = {
+        ...(prev.branchOverrides ?? {}),
+        [key]: { mode: nextMode, reason: nextReason },
+      };
+
+      // When changing a wilaya's explicit state (open/closed/auto), clear individual branch
+      // overrides inside ONLY this wilaya so every branch in this wilaya follows the wilaya choice.
+      if (patch.mode !== undefined) {
+        for (const b of wBranches) {
+          delete nextOverrides[b.id];
+        }
+      }
+
+      return {
+        ...prev,
+        branchOverrides: nextOverrides,
       };
     });
   }
@@ -198,53 +258,143 @@ export function AdminHoursTab({
       });
     }
 
-    // 2. Save global store settings + branch status overrides
+    // 2. Clean and persist store settings + per-wilaya & per-branch overrides
     const cleanedOverrides: Record<string, BranchStatusOverride> = {};
     const rawOverrides = draft.branchOverrides ?? {};
-    for (const [branchId, ov] of Object.entries(rawOverrides)) {
+    for (const [key, ov] of Object.entries(rawOverrides)) {
       const trimmedReason = ov.reason.trim();
       if (ov.mode !== 'auto' || trimmedReason) {
-        cleanedOverrides[branchId] = {
+        cleanedOverrides[key] = {
           mode: ov.mode,
           reason: trimmedReason,
         };
       }
     }
-    const parsedFee = Number(deliveryFeeInput);
-    const safeFee =
-      Number.isFinite(parsedFee) && parsedFee >= 0 ? Math.round(parsedFee) : DELIVERY_MIN_FEE;
-    const safeWa = sanitizeWhatsappNumber(whatsappInput || WHATSAPP_NUMBER);
 
     onSaveSettings({
-      openTime: draft.openTime || '11:00',
-      closeTime: draft.closeTime || '22:00',
+      openTime: settings.openTime || '11:00',
+      closeTime: settings.closeTime || '22:00',
       mode: draft.mode,
       reason: draft.reason.trim(),
-      whatsappNumber: safeWa,
-      deliveryFee: safeFee,
+      whatsappNumber: sanitizeWhatsappNumber(settings.whatsappNumber || WHATSAPP_NUMBER),
+      deliveryFee:
+        typeof settings.deliveryFee === 'number' &&
+        Number.isFinite(settings.deliveryFee) &&
+        settings.deliveryFee >= 0
+          ? Math.round(settings.deliveryFee)
+          : DELIVERY_MIN_FEE,
       adminPassword: settings.adminPassword,
       branchOverrides: cleanedOverrides,
     });
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6" data-testid="admin-hours-form">
+    <form onSubmit={handleSubmit} className="space-y-4" data-testid="admin-hours-form">
       <div className="space-y-1">
         <h3 className="text-sm font-black text-[#f7e300]">الأوقات والمحلات حسب الولاية</h3>
         <p className="text-xs text-neutral-400">
-          اختر الولاية لتعديل أوقات العمل، رقم الواتساب الخاص بها، سعر التوصيل الابتدائي، وحالة فروعها فقط.
+          كل ولاية تُدار بشكل مستقل (مفتوحة أو مغلقة، الأوقات، الواتساب، وسعر التوصيل الابتدائي).
         </p>
       </div>
 
-      {/* Top Wilaya Selector */}
+      {/* Master Control: All branches across ALL wilayas */}
+      <div
+        data-testid="all-wilayas-master-control"
+        className="rounded-xl border border-white/15 bg-[#141414] p-3.5 space-y-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-1.5 text-xs font-black text-white">
+            <Globe className="h-4 w-4 text-[#f7e300] shrink-0" aria-hidden="true" />
+            <span>الحالة العامة لجميع فروع الولايات</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {allWilayaStatusBadges.map(({ wilaya, isOpen }) => (
+              <button
+                key={wilaya.id}
+                type="button"
+                onClick={() => setSelectedWilayaId(wilaya.id)}
+                data-testid={`wilaya-quick-pill-${wilaya.id}`}
+                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-black cursor-pointer transition-colors ${
+                  wilaya.id === activeWilaya?.id
+                    ? 'border-[#f7e300] bg-[#242008] text-white'
+                    : 'border-white/10 bg-[#1a1a1a] text-neutral-300 hover:border-white/25'
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${isOpen ? 'bg-emerald-400' : 'bg-red-400'}`}
+                  aria-hidden="true"
+                />
+                <span>{wilaya.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          {GLOBAL_MODE_OPTIONS.map((opt) => {
+            const hasPerScopeOverrides = Object.values(draft.branchOverrides ?? {}).some(
+              (ov) => ov.mode === 'open' || ov.mode === 'closed'
+            );
+            const active = draft.mode === opt.id && !hasPerScopeOverrides;
+            const Icon = opt.id === 'open' ? DoorOpen : opt.id === 'closed' ? DoorClosed : Clock;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={active}
+                data-testid={`store-mode-${opt.id}`}
+                onClick={() => handleGlobalMasterMode(opt.id)}
+                className={`flex flex-col items-start gap-0.5 rounded-lg border px-3 py-2 text-right transition-colors cursor-pointer ${
+                  active
+                    ? opt.id === 'closed'
+                      ? 'border-red-500 bg-red-950/60 text-white'
+                      : opt.id === 'open'
+                        ? 'border-emerald-500 bg-emerald-950/50 text-white'
+                        : 'border-[#f7e300] bg-[#1e1b08] text-white'
+                    : 'border-white/15 bg-[#1a1a1a] text-neutral-300 hover:border-white/30'
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5 text-xs font-black">
+                  <Icon
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      active
+                        ? opt.id === 'closed'
+                          ? 'text-red-400'
+                          : opt.id === 'open'
+                            ? 'text-emerald-400'
+                            : 'text-[#f7e300]'
+                        : 'text-neutral-400'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>{opt.label}</span>
+                </span>
+                <span className="text-[10px] text-neutral-400 leading-snug">{opt.desc}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <input
+          id="store-status-reason"
+          data-testid="store-status-reason-input"
+          type="text"
+          value={draft.reason}
+          onChange={(e) => setDraft((d) => ({ ...d, reason: e.target.value }))}
+          placeholder="سبب الإغلاق العام للكل (اختياري، مثال: عطلة رسمية...)"
+          className="w-full rounded-lg border border-white/15 bg-[#111111] px-3 py-2 text-xs text-white placeholder:text-neutral-500 focus:border-[#f7e300] focus:outline-none"
+        />
+      </div>
+
+      {/* Selected Wilaya Settings Card */}
       <div className="rounded-xl border border-[#f7e300]/45 bg-[#18170e] p-4 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-3.5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-3">
           <label
             htmlFor="admin-hours-wilaya-select"
             className="inline-flex items-center gap-2 text-sm font-black text-[#f7e300]"
           >
             <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>اختر الولاية</span>
+            <span>اختر الولاية للتعديل</span>
           </label>
           <select
             id="admin-hours-wilaya-select"
@@ -263,15 +413,71 @@ export function AdminHoursTab({
 
         {activeWilaya && (
           <div className="space-y-4">
+            {/* Independent Wilaya Open/Closed State */}
+            <div className="rounded-lg border border-white/10 bg-[#121212] p-3 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-black text-white">
+                  حالة فتح/غلق ولاية {activeWilaya.name} فقط
+                </span>
+                <span
+                  data-testid={`wilaya-status-badge-${activeWilaya.id}`}
+                  className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-black ${
+                    overallPreview.isOpen
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-red-600 text-white'
+                  }`}
+                >
+                  {overallPreview.isOpen ? 'مفتوحة' : 'مغلقة'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                {WILAYA_MODE_OPTIONS.map((opt) => {
+                  const active = activeWilayaOverride.mode === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={active}
+                      data-testid={`wilaya-mode-${activeWilaya.id}-${opt.id}`}
+                      onClick={() => updateWilayaOverride(activeWilaya.id, { mode: opt.id })}
+                      className={`rounded-lg border px-2 py-2 text-xs font-black transition-colors cursor-pointer ${
+                        active
+                          ? opt.id === 'closed'
+                            ? 'border-red-500 bg-red-600 text-white'
+                            : opt.id === 'open'
+                              ? 'border-emerald-500 bg-emerald-600 text-white'
+                              : 'border-[#f7e300] bg-[#f7e300] text-[#0a0a0a]'
+                          : 'border-white/15 bg-[#1b1b1b] text-neutral-300 hover:border-white/30'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <input
+                type="text"
+                data-testid={`wilaya-reason-${activeWilaya.id}`}
+                value={activeWilayaOverride.reason}
+                onChange={(e) =>
+                  updateWilayaOverride(activeWilaya.id, { reason: e.target.value })
+                }
+                placeholder={`سبب غلق ولاية ${activeWilaya.name} (اختياري)...`}
+                className="w-full rounded-lg border border-white/15 bg-[#0f0f0f] px-3 py-1.5 text-xs text-white placeholder:text-neutral-500 focus:border-[#f7e300] focus:outline-none"
+              />
+            </div>
+
             {/* Wilaya Hours */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <label
                   htmlFor="wilaya-open-time"
                   className="inline-flex items-center gap-1.5 text-xs font-bold text-neutral-200"
                 >
                   <Clock className="h-3.5 w-3.5 text-[#f7e300]" aria-hidden="true" />
-                  <span>وقت الفتح — ولاية {activeWilaya.name}</span>
+                  <span>وقت الفتح — {activeWilaya.name}</span>
                 </label>
                 <input
                   id="wilaya-open-time"
@@ -279,17 +485,17 @@ export function AdminHoursTab({
                   type="time"
                   value={wilayaOpenTime}
                   onChange={(e) => setWilayaOpenTime(e.target.value)}
-                  className="w-full rounded-lg border border-white/15 bg-[#121212] px-3 py-2.5 text-sm font-bold text-white tabular-nums focus:border-[#f7e300] focus:outline-none"
+                  className="w-full rounded-lg border border-white/15 bg-[#121212] px-3 py-2 text-sm font-bold text-white tabular-nums focus:border-[#f7e300] focus:outline-none"
                 />
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <label
                   htmlFor="wilaya-close-time"
                   className="inline-flex items-center gap-1.5 text-xs font-bold text-neutral-200"
                 >
                   <Clock className="h-3.5 w-3.5 text-[#f7e300]" aria-hidden="true" />
-                  <span>وقت الغلق — ولاية {activeWilaya.name}</span>
+                  <span>وقت الغلق — {activeWilaya.name}</span>
                 </label>
                 <input
                   id="wilaya-close-time"
@@ -297,14 +503,14 @@ export function AdminHoursTab({
                   type="time"
                   value={wilayaCloseTime}
                   onChange={(e) => setWilayaCloseTime(e.target.value)}
-                  className="w-full rounded-lg border border-white/15 bg-[#121212] px-3 py-2.5 text-sm font-bold text-white tabular-nums focus:border-[#f7e300] focus:outline-none"
+                  className="w-full rounded-lg border border-white/15 bg-[#121212] px-3 py-2 text-sm font-bold text-white tabular-nums focus:border-[#f7e300] focus:outline-none"
                 />
               </div>
             </div>
 
             {/* Wilaya WhatsApp & Min Delivery Fee */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <label
                   htmlFor="wilaya-whatsapp-input"
                   className="inline-flex items-center gap-1.5 text-xs font-bold text-[#f7e300]"
@@ -320,11 +526,11 @@ export function AdminHoursTab({
                   value={wilayaWhatsapp}
                   onChange={(e) => setWilayaWhatsapp(e.target.value)}
                   placeholder="اتركه فارغاً أو أدخل الرقم"
-                  className="w-full rounded-lg border border-white/15 bg-[#121212] px-3 py-2.5 text-sm font-bold text-white text-right placeholder:text-neutral-500 tabular-nums focus:border-[#f7e300] focus:outline-none"
+                  className="w-full rounded-lg border border-white/15 bg-[#121212] px-3 py-2 text-sm font-bold text-white text-right placeholder:text-neutral-500 tabular-nums focus:border-[#f7e300] focus:outline-none"
                 />
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <label
                   htmlFor="wilaya-min-fee-input"
                   className="inline-flex items-center gap-1.5 text-xs font-bold text-[#f7e300]"
@@ -340,21 +546,16 @@ export function AdminHoursTab({
                   value={wilayaMinFee}
                   onChange={(e) => setWilayaMinFee(e.target.value)}
                   placeholder="مثال: 100"
-                  className="w-full rounded-lg border border-white/15 bg-[#121212] px-3 py-2.5 text-sm font-bold text-white placeholder:text-neutral-500 tabular-nums focus:border-[#f7e300] focus:outline-none"
+                  className="w-full rounded-lg border border-white/15 bg-[#121212] px-3 py-2 text-sm font-bold text-white placeholder:text-neutral-500 tabular-nums focus:border-[#f7e300] focus:outline-none"
                 />
               </div>
             </div>
 
             {/* Wilaya-filtered Branch Status Controls */}
-            <div className="space-y-3 border-t border-white/10 pt-4">
-              <div className="space-y-0.5">
-                <h4 className="text-xs font-black text-[#f7e300]">
-                  حالة فروع ولاية {activeWilaya.name} ({wilayaBranches.length})
-                </h4>
-                <p className="text-[11px] text-neutral-400">
-                  تظهر هنا فروع ولاية {activeWilaya.name} فقط للتحكم بفتحها أو غلقها بشكل مستقل.
-                </p>
-              </div>
+            <div className="space-y-2.5 border-t border-white/10 pt-3.5">
+              <h4 className="text-xs font-black text-[#f7e300]">
+                حالة كل فرع في ولاية {activeWilaya.name} ({wilayaBranches.length})
+              </h4>
 
               {wilayaBranches.length === 0 ? (
                 <p
@@ -364,7 +565,7 @@ export function AdminHoursTab({
                   لا توجد فروع مضافة لولاية {activeWilaya.name} بعد. أضف فرعاً من تبويب «الفروع والموقع».
                 </p>
               ) : (
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   {wilayaBranches.map((branch) => {
                     const ov =
                       draft.branchOverrides?.[branch.id] ?? {
@@ -376,7 +577,7 @@ export function AdminHoursTab({
                       <div
                         key={branch.id}
                         data-testid={`admin-branch-status-card-${branch.id}`}
-                        className={`rounded-xl border p-3.5 space-y-2.5 ${
+                        className={`rounded-xl border p-3 space-y-2 ${
                           status?.isOpen
                             ? 'border-emerald-500/30 bg-[#161a17]'
                             : 'border-red-500/35 bg-[#1c1313]'
@@ -384,13 +585,13 @@ export function AdminHoursTab({
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2 min-w-0">
-                            <MapPin className="h-4 w-4 text-[#f7e300] shrink-0" aria-hidden="true" />
-                            <span className="text-sm font-black text-white truncate">
+                            <MapPin className="h-3.5 w-3.5 text-[#f7e300] shrink-0" aria-hidden="true" />
+                            <span className="text-xs sm:text-sm font-black text-white truncate">
                               {branch.name}
                             </span>
                           </div>
                           <span
-                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-black whitespace-nowrap ${
+                            className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-black whitespace-nowrap ${
                               status?.isOpen
                                 ? 'bg-emerald-600 text-white'
                                 : 'bg-red-600 text-white'
@@ -410,7 +611,7 @@ export function AdminHoursTab({
                                 aria-pressed={active}
                                 data-testid={`branch-mode-${branch.id}-${opt.id}`}
                                 onClick={() => updateBranchOverride(branch.id, { mode: opt.id })}
-                                className={`rounded-lg border px-2 py-2 text-xs font-black transition-colors cursor-pointer ${
+                                className={`rounded-lg border px-2 py-1.5 text-xs font-black transition-colors cursor-pointer ${
                                   active
                                     ? opt.id === 'closed'
                                       ? 'border-red-500 bg-red-600 text-white'
@@ -426,36 +627,17 @@ export function AdminHoursTab({
                           })}
                         </div>
 
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <label
-                              htmlFor={`branch-reason-${branch.id}`}
-                              className="text-[11px] font-bold text-neutral-300"
-                            >
-                              سبب غلق أو ملاحظة فرع {branch.name} (اختياري)
-                            </label>
-                            {ov.reason && (
-                              <button
-                                type="button"
-                                onClick={() => updateBranchOverride(branch.id, { reason: '' })}
-                                className="text-[10px] font-bold text-neutral-400 hover:text-red-400 cursor-pointer"
-                              >
-                                مسح
-                              </button>
-                            )}
-                          </div>
-                          <input
-                            id={`branch-reason-${branch.id}`}
-                            data-testid={`branch-reason-${branch.id}`}
-                            type="text"
-                            value={ov.reason}
-                            onChange={(e) =>
-                              updateBranchOverride(branch.id, { reason: e.target.value })
-                            }
-                            placeholder="مثال: أشغال صيانة في هذا الفرع، نفتح مساءً..."
-                            className="w-full rounded-lg border border-white/15 bg-[#111111] px-3 py-2 text-xs text-white placeholder:text-neutral-500 focus:border-[#f7e300] focus:outline-none"
-                          />
-                        </div>
+                        <input
+                          id={`branch-reason-${branch.id}`}
+                          data-testid={`branch-reason-${branch.id}`}
+                          type="text"
+                          value={ov.reason}
+                          onChange={(e) =>
+                            updateBranchOverride(branch.id, { reason: e.target.value })
+                          }
+                          placeholder={`سبب غلق أو ملاحظة فرع ${branch.name} (اختياري)...`}
+                          className="w-full rounded-lg border border-white/15 bg-[#111111] px-3 py-1.5 text-xs text-white placeholder:text-neutral-500 focus:border-[#f7e300] focus:outline-none"
+                        />
                       </div>
                     );
                   })}
@@ -466,155 +648,20 @@ export function AdminHoursTab({
         )}
       </div>
 
-      {/* Global Fallback Store Settings */}
-      <div className="space-y-4 rounded-xl border border-white/10 bg-[#141414] p-4">
-        <div className="space-y-0.5">
-          <h4 className="text-xs font-black text-neutral-200">
-            الإعدادات العامة الافتراضية (تُستخدم عند ترك الولاية فارغة)
-          </h4>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="space-y-1.5">
-            <label htmlFor="store-whatsapp-input" className="block text-xs font-bold text-neutral-300">
-              رقم الواتساب الافتراضي
-            </label>
-            <input
-              id="store-whatsapp-input"
-              data-testid="store-whatsapp-input"
-              type="text"
-              dir="ltr"
-              value={whatsappInput}
-              onChange={(e) => setWhatsappInput(e.target.value)}
-              placeholder="213557005094"
-              className="w-full rounded-lg border border-white/15 bg-[#1d1d1d] px-3 py-2 text-sm font-bold text-white text-right tabular-nums focus:border-[#f7e300] focus:outline-none"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="store-delivery-fee-input" className="block text-xs font-bold text-neutral-300">
-              تكلفة التوصيل الافتراضية (دج)
-            </label>
-            <input
-              id="store-delivery-fee-input"
-              data-testid="store-delivery-fee-input"
-              type="number"
-              min="0"
-              value={deliveryFeeInput}
-              onChange={(e) => setDeliveryFeeInput(e.target.value)}
-              placeholder="100"
-              className="w-full rounded-lg border border-white/15 bg-[#1d1d1d] px-3 py-2 text-sm font-bold text-white tabular-nums focus:border-[#f7e300] focus:outline-none"
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="space-y-1.5">
-            <label htmlFor="store-open-time" className="block text-xs font-bold text-neutral-300">
-              وقت الفتح العام
-            </label>
-            <input
-              id="store-open-time"
-              data-testid="store-open-time-input"
-              type="time"
-              value={draft.openTime}
-              onChange={(e) => setDraft((d) => ({ ...d, openTime: e.target.value }))}
-              className="w-full rounded-lg border border-white/15 bg-[#1d1d1d] px-3 py-2 text-sm font-bold text-white tabular-nums focus:border-[#f7e300] focus:outline-none"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="store-close-time" className="block text-xs font-bold text-neutral-300">
-              وقت الإغلاق العام
-            </label>
-            <input
-              id="store-close-time"
-              data-testid="store-close-time-input"
-              type="time"
-              value={draft.closeTime}
-              onChange={(e) => setDraft((d) => ({ ...d, closeTime: e.target.value }))}
-              className="w-full rounded-lg border border-white/15 bg-[#1d1d1d] px-3 py-2 text-sm font-bold text-white tabular-nums focus:border-[#f7e300] focus:outline-none"
-            />
-          </div>
-        </div>
-
-        {/* Global Status Mode */}
-        <div className="space-y-2">
-          <p className="text-xs font-bold text-neutral-300">الحالة العامة لجميع المحلات</p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            {GLOBAL_MODE_OPTIONS.map((opt) => {
-              const active = draft.mode === opt.id;
-              const Icon = opt.id === 'open' ? DoorOpen : opt.id === 'closed' ? DoorClosed : Clock;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  aria-pressed={active}
-                  data-testid={`store-mode-${opt.id}`}
-                  onClick={() => handleGlobalModeChange(opt.id)}
-                  className={`flex flex-col items-start gap-1 rounded-xl border p-3 text-right transition-colors cursor-pointer ${
-                    active
-                      ? opt.id === 'closed'
-                        ? 'border-red-500 bg-red-950/60 text-white'
-                        : opt.id === 'open'
-                          ? 'border-emerald-500 bg-emerald-950/50 text-white'
-                          : 'border-[#f7e300] bg-[#1e1b08] text-white'
-                      : 'border-white/15 bg-[#1a1a1a] text-neutral-300 hover:border-white/30'
-                  }`}
-                >
-                  <span className="inline-flex items-center gap-1.5 text-xs font-black">
-                    <Icon
-                      className={`h-4 w-4 shrink-0 ${
-                        active
-                          ? opt.id === 'closed'
-                            ? 'text-red-400'
-                            : opt.id === 'open'
-                              ? 'text-emerald-400'
-                              : 'text-[#f7e300]'
-                          : 'text-neutral-400'
-                      }`}
-                      aria-hidden="true"
-                    />
-                    <span>{opt.label}</span>
-                  </span>
-                  <span className="text-[11px] text-neutral-400 leading-snug">{opt.desc}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Optional global reason */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <label htmlFor="store-status-reason" className="block text-xs font-bold text-neutral-300">
-              السبب العام أو الملاحظة (اختياري)
-            </label>
-            {draft.reason && (
-              <button
-                type="button"
-                onClick={() => setDraft((d) => ({ ...d, reason: '' }))}
-                className="text-[11px] font-bold text-neutral-400 hover:text-red-400 cursor-pointer"
-              >
-                مسح السبب
-              </button>
-            )}
-          </div>
-          <textarea
-            id="store-status-reason"
-            data-testid="store-status-reason-input"
-            rows={2}
-            value={draft.reason}
-            onChange={(e) => setDraft((d) => ({ ...d, reason: e.target.value }))}
-            placeholder="مثال: عطلة أسبوعية، صيانة سريعة، نعود بعد قليل..."
-            className="w-full rounded-lg border border-white/15 bg-[#1d1d1d] px-3 py-2 text-sm text-white placeholder:text-neutral-500 focus:border-[#f7e300] focus:outline-none"
-          />
-        </div>
+      {/* Compact notice replacing the removed global fallback settings section */}
+      <div
+        data-testid="hours-defaults-compact-notice"
+        className="flex items-start gap-2 rounded-lg border border-white/10 bg-[#141414] px-3 py-2.5 text-[11px] leading-relaxed text-neutral-400"
+      >
+        <Info className="h-3.5 w-3.5 shrink-0 text-[#f7e300] mt-0.5" aria-hidden="true" />
+        <span>
+          كل ولاية تحتفظ بإعداداتها المستقلة تلقائياً (الأوقات، الواتساب، سعر التوصيل، وحالة الفتح/الغلق)، وعند ترك أي خانة فارغة في ولاية جديدة يُعتمد على الإعداد الأساسي حتى تقوم بتعبئتها.
+        </span>
       </div>
 
       {/* Live preview for selected wilaya */}
       <div
-        className={`rounded-xl border p-4 space-y-2 ${
+        className={`rounded-xl border p-3.5 space-y-1.5 ${
           overallPreview.isOpen
             ? 'border-emerald-500/40 bg-emerald-950/20'
             : 'border-red-500/45 bg-red-950/25'
@@ -647,7 +694,7 @@ export function AdminHoursTab({
         className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#f7e300] px-5 py-2.5 text-sm font-black text-[#0a0a0a] hover:bg-[#ffed29] cursor-pointer"
       >
         <Save className="h-4 w-4" aria-hidden="true" />
-        <span>حفظ إعدادات الولاية والمحلات</span>
+        <span>حفظ التغييرات</span>
       </button>
     </form>
   );

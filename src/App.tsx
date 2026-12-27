@@ -173,19 +173,13 @@ export default function App() {
   const [adminAuthenticated, setAdminAuthenticated] = useState(false);
   const [activeCommentItemId, setActiveCommentItemId] = useState<number | null>(null);
   const [viewingBranch, setViewingBranch] = useState<BranchInfo | null>(null);
-  const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    const onQuota = () => setGmpQuotaExceeded(true);
-    window.addEventListener('gmp-quota-exceeded', onQuota);
-    return () => window.removeEventListener('gmp-quota-exceeded', onQuota);
-  }, []);
-
-  useEffect(() => {
     const checkAdminHash = () => {
-      if (window.location.hash.toLowerCase() === '#admin') {
+      const hash = window.location.hash.trim().toLowerCase();
+      if (hash === '#admin' || hash.startsWith('#admin?')) {
         setAdminOpen(true);
       }
     };
@@ -196,7 +190,8 @@ export default function App() {
 
   function handleCloseAdmin() {
     setAdminOpen(false);
-    if (window.location.hash.toLowerCase() === '#admin') {
+    const hash = window.location.hash.trim().toLowerCase();
+    if (hash === '#admin' || hash.startsWith('#admin?')) {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
     }
   }
@@ -256,9 +251,11 @@ export default function App() {
       summarizeOverallStoreStatus(
         storeSettings,
         activeWilayaBranches.length > 0 ? activeWilayaBranches : branches,
-        branchStatuses
+        branchStatuses,
+        undefined,
+        activeWilaya
       ),
-    [storeSettings, activeWilayaBranches, branches, branchStatuses]
+    [storeSettings, activeWilayaBranches, branches, branchStatuses, activeWilaya]
   );
   const activeBranch = useMemo(
     () => (selectedBranchId ? branches.find((b) => b.id === selectedBranchId) ?? null : null),
@@ -789,8 +786,9 @@ export default function App() {
   }
 
   function handleAddComment(itemId: number, authorName: string, text: string) {
+    const wilayaTag = activeWilaya ? { id: activeWilaya.id, name: activeWilaya.name } : null;
     setComments((prev) => {
-      const next = addItemComment(prev, itemId, authorName, text);
+      const next = addItemComment(prev, itemId, authorName, text, undefined, undefined, wilayaTag);
       void upsertItemCommentsRemote(itemId, next[itemId] ?? []);
       return next;
     });
@@ -864,22 +862,6 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white flex flex-col">
-      {gmpQuotaExceeded && (
-        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
-          <span>
-            Google Maps Platform quota reached. If you are the app owner, visit{' '}
-            <a
-              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline font-semibold text-amber-950 hover:text-amber-800"
-            >
-              maps developer site
-            </a>{' '}
-            for instructions to update your account.
-          </span>
-        </div>
-      )}
       <Header
         cartCount={cartCount}
         onOpenCart={handleOpenCart}

@@ -1,15 +1,8 @@
 import { useEffect } from 'react';
-import {
-  APIProvider,
-  AdvancedMarker,
-  Map as GoogleMap,
-  Pin,
-} from '@vis.gl/react-google-maps';
 import { ExternalLink, MapPin, Phone, X } from 'lucide-react';
 import { BranchInfo } from '../types/menu';
 import { getBranchPhones } from '../utils/analytics';
-
-const MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
+import { LeafletSatelliteMap } from './LeafletSatelliteMap';
 
 interface BranchMapModalProps {
   branch: BranchInfo | null;
@@ -85,45 +78,16 @@ export function BranchMapModal({ branch, onClose }: BranchMapModalProps) {
         </div>
 
         {loc ? (
-          MAPS_API_KEY ? (
-            <div className="h-72 w-full overflow-hidden rounded-xl border border-white/15">
-              <APIProvider apiKey={MAPS_API_KEY} language="ar" region="DZ">
-                <GoogleMap
-                  mapId="DEMO_MAP_ID"
-                  internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
-                  defaultCenter={loc}
-                  defaultZoom={16}
-                  gestureHandling="greedy"
-                  mapTypeControl
-                  streetViewControl={false}
-                  fullscreenControl={false}
-                  className="h-full w-full"
-                >
-                  <AdvancedMarker position={loc} title={`Askim Food - ${branch.name}`}>
-                    <Pin
-                      background="#f7e300"
-                      borderColor="#0a0a0a"
-                      glyphColor="#0a0a0a"
-                    />
-                  </AdvancedMarker>
-                </GoogleMap>
-              </APIProvider>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <div className="h-64 w-full overflow-hidden rounded-xl border border-white/15 bg-[#1a1a1a]">
-                <iframe
-                  title={`خريطة فرع ${branch.name}`}
-                  src={`https://www.openstreetmap.org/export/embed.html?bbox=${(loc.lng - 0.008).toFixed(6)}%2C${(loc.lat - 0.006).toFixed(6)}%2C${(loc.lng + 0.008).toFixed(6)}%2C${(loc.lat + 0.006).toFixed(6)}&layer=mapnik&marker=${loc.lat.toFixed(6)}%2C${loc.lng.toFixed(6)}`}
-                  className="h-full w-full border-0"
-                  loading="lazy"
-                />
-              </div>
-              <p dir="ltr" className="text-center text-xs text-[#f7e300] tabular-nums">
-                {loc.lat.toFixed(6)}, {loc.lng.toFixed(6)}
-              </p>
-            </div>
-          )
+          <LeafletSatelliteMap
+            center={loc}
+            zoom={17}
+            pin={loc}
+            interactive={false}
+            draggablePin={false}
+            pinTitle={`Askim Food - ${branch.name}`}
+            heightClassName="h-72"
+            testId="branch-leaflet-satellite-map"
+          />
         ) : (
           <div className="rounded-xl border border-dashed border-white/20 bg-[#1a1a1a] p-6 text-center space-y-1.5">
             <p className="text-sm font-bold text-white">لم يُحدد موقع هذا الفرع بعد على الخريطة</p>

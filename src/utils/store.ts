@@ -1,5 +1,6 @@
 import {
   BranchInfo,
+  BranchStatusOverride,
   CustomerLocation,
   EvaluatedBranchStatus,
   EvaluatedStoreStatus,
@@ -20,6 +21,29 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   deliveryFee: DELIVERY_MIN_FEE,
   branchOverrides: {},
 };
+
+export const WILAYA_OVERRIDE_PREFIX = '__wilaya__:';
+
+export function getWilayaOverrideKey(wilayaId: string): string {
+  return `${WILAYA_OVERRIDE_PREFIX}${wilayaId}`;
+}
+
+export function getWilayaStatusOverride(
+  settings: Pick<StoreSettings, 'branchOverrides'>,
+  wilayaId?: string | null
+): BranchStatusOverride {
+  if (!wilayaId) return { mode: 'auto', reason: '' };
+  const entry = settings.branchOverrides?.[getWilayaOverrideKey(wilayaId)];
+  if (!entry || typeof entry !== 'object') {
+    return { mode: 'auto', reason: '' };
+  }
+  const mode =
+    entry.mode === 'open' || entry.mode === 'closed' || entry.mode === 'auto'
+      ? entry.mode
+      : 'auto';
+  const reason = typeof entry.reason === 'string' ? entry.reason : '';
+  return { mode, reason };
+}
 
 export function isItemAvailable(item: Pick<MenuItem, 'available'>): boolean {
   return item.available !== false;
@@ -302,6 +326,8 @@ export function evaluateBranchStatus(
   );
   const override = safe.branchOverrides?.[branch.id];
   const branchReason = typeof override?.reason === 'string' ? override.reason.trim() : '';
+  const wilayaOverride = getWilayaStatusOverride(safe, branch.wilayaId);
+  const wilayaReason = wilayaOverride.reason.trim();
 
   if (override?.mode === 'closed') {
     return {
@@ -309,7 +335,7 @@ export function evaluateBranchStatus(
       branchName: branch.name,
       isOpen: false,
       label: 'مغلق',
-      reason: branchReason || base.reason,
+      reason: branchReason || wilayaReason || base.reason,
       hoursLabel: base.hoursLabel,
       mode: 'closed',
       source: 'branch',
@@ -329,12 +355,38 @@ export function evaluateBranchStatus(
     };
   }
 
+  if (wilayaOverride.mode === 'closed') {
+    return {
+      branchId: branch.id,
+      branchName: branch.name,
+      isOpen: false,
+      label: 'مغلق',
+      reason: wilayaReason || branchReason || base.reason,
+      hoursLabel: base.hoursLabel,
+      mode: 'closed',
+      source: 'wilaya',
+    };
+  }
+
+  if (wilayaOverride.mode === 'open') {
+    return {
+      branchId: branch.id,
+      branchName: branch.name,
+      isOpen: true,
+      label: 'مفتوح',
+      reason: wilayaReason || branchReason,
+      hoursLabel: base.hoursLabel,
+      mode: 'open',
+      source: 'wilaya',
+    };
+  }
+
   return {
     branchId: branch.id,
     branchName: branch.name,
     isOpen: base.isOpen,
     label: base.isOpen ? 'مفتوح' : 'مغلق',
-    reason: base.reason || branchReason,
+    reason: base.reason || wilayaReason || branchReason,
     hoursLabel: base.hoursLabel,
     mode: base.mode,
     source: base.mode === 'auto' ? 'schedule' : 'global',
@@ -355,17 +407,42 @@ export function evaluateAllBranchStatuses(
 }
 
 /**
- * Computes overall restaurant open/closed state from global settings + all branches.
- * If every branch is closed (or global is closed with no open branch overrides),
- * `isOpen` is false so ordering, Dice, and Cart WhatsApp submit are blocked.
+ * Computes overall open/closed state for the selected wilaya (or global store)
+ * from global settings, optional per-wilaya override, and branch statuses.
  */
 export function summarizeOverallStoreStatus(
   settings: StoreSettings,
   branches: BranchInfo[],
   branchStatuses: Record<string, EvaluatedBranchStatus>,
-  currentMinutes = getAlgiersMinutes()
+  currentMinutes = getAlgiersMinutes(),
+  wilaya?: Wilaya | null
 ): EvaluatedStoreStatus {
-  const base = evaluateStoreStatus(settings, currentMinutes);
+  const safe = normalizeStoreSettings(settings);
+  const effectiveOpen =
+    wilaya?.openTime && parseTimeToMinutes(wilaya.openTime) !== null
+      ? wilaya.openTime
+      : safe.openTime;
+  const effectiveClose =
+    wilaya?.closeTime && parseTimeToMinutes(wilaya.closeTime) !== null
+      ? wilaya.closeTime
+      : safe.closeTime;
+  const wilayaOverride = getWilayaStatusOverride(safe, wilaya?.id);
+  const effectiveMode =
+    wilayaOverride.mode === 'open' || wilayaOverride.mode === 'closed'
+      ? wilayaOverride.mode
+      : safe.mode;
+  const effectiveReason = wilayaOverride.reason.trim() || safe.reason;
+  const base = evaluateStoreStatus(
+    {
+      ...safe,
+      openTime: effectiveOpen,
+      closeTime: effectiveClose,
+      mode: effectiveMode,
+      reason: effectiveReason,
+    },
+    currentMinutes
+  );
+
   if (branches.length === 0) return base;
 
   const list = branches.map((b) => branchStatuses[b.id]).filter(Boolean);
@@ -373,7 +450,7 @@ export function summarizeOverallStoreStatus(
   const allClosed = list.length > 0 && !anyOpen;
 
   if (allClosed) {
-    const firstReason = base.reason || list.find((s) => s.reason)?.reason || '';
+    const firstReason = wilayaOverride.reason.trim() || list.find((s) => s.reason)?.reason || base.reason || '';
     return {
       isOpen: false,
       label: 'مغلق الآن',

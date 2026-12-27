@@ -6,7 +6,11 @@ import {
   MenuItem,
   OrderRecord,
   StatsPeriod,
+  Wilaya,
 } from '../types/menu';
+import { DEFAULT_WILAYA_ID } from '../data/delivery';
+import { getBranchWilayaId } from './delivery';
+import { isItemAvailableInBranch } from './store';
 
 export const MAX_BRANCH_PHONES = 5;
 
@@ -46,7 +50,8 @@ export function addItemComment(
   authorName: string,
   text: string,
   nowIso = new Date().toISOString(),
-  id = `cmt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
+  id = `cmt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+  wilaya?: { id: string; name: string } | null
 ): CommentsMap {
   const cleanText = text.trim();
   if (!cleanText) return comments;
@@ -61,6 +66,7 @@ export function addItemComment(
     heartedByMe: false,
     ownerHearted: false,
     replies: [],
+    ...(wilaya?.id ? { wilayaId: wilaya.id, wilayaName: wilaya.name } : {}),
   };
   const existing = comments[itemId] ?? [];
   return {
@@ -387,4 +393,326 @@ export function formatRelativeArabicDate(iso: string): string {
     hour: '2-digit',
     minute: '2-digit',
   }).format(date);
+}
+
+export function resolveOrderWilayaId(
+  order: Pick<OrderRecord, 'branchId' | 'branchName' | 'wilayaName'>,
+  branches: BranchInfo[],
+  wilayas: Wilaya[]
+): string {
+  const matchedBranch =
+    branches.find((b) => b.id === order.branchId) ??
+    branches.find((b) => b.name === order.branchName);
+  if (matchedBranch) {
+    return getBranchWilayaId(matchedBranch);
+  }
+  const cleanName = order.wilayaName?.trim().toLowerCase();
+  if (cleanName) {
+    const matchedWilaya = wilayas.find((w) => w.name.trim().toLowerCase() === cleanName);
+    if (matchedWilaya) return matchedWilaya.id;
+  }
+  return wilayas[0]?.id ?? DEFAULT_WILAYA_ID;
+}
+
+export interface WilayaRevenueSummary {
+  wilayaId: string;
+  wilayaName: string;
+  branchesCount: number;
+  ordersCount: number;
+  mealsRevenue: number;
+  deliveryRevenue: number;
+  totalRevenue: number;
+  avgOrderValue: number;
+  revenueSharePct: number;
+  orderSharePct: number;
+  branches: (BranchStatsSummary & { wilayaId: string; wilayaName: string })[];
+}
+
+export interface WilayaScopedOrderStats {
+  global: GlobalOrderStats;
+  wilayas: WilayaRevenueSummary[];
+  filtered: {
+    wilayaId: string;
+    wilayaName: string;
+    totalOrders: number;
+    mealsRevenue: number;
+    deliveryRevenue: number;
+    totalRevenue: number;
+    avgOrderValue: number;
+    branches: (BranchStatsSummary & { wilayaId: string; wilayaName: string })[];
+  };
+}
+
+export function computeWilayaOrderStats(
+  orders: OrderRecord[],
+  branches: BranchInfo[],
+  wilayas: Wilaya[],
+  selectedWilayaId: string = 'all',
+  period: StatsPeriod = 'all',
+  now = new Date()
+): WilayaScopedOrderStats {
+  const scopedOrders = filterOrdersByPeriod(orders, period, now);
+  const globalStats = computeOrderStats(orders, branches, period, now);
+  const wilayaNameById = new Map<string, string>(wilayas.map((w) => [w.id, w.name]));
+
+  const perWilayaBuckets = new Map<
+    string,
+    {
+      wilayaId: string;
+      wilayaName: string;
+      branchesList: BranchInfo[];
+      ordersList: OrderRecord[];
+    }
+  >();
+
+  for (const w of wilayas) {
+    perWilayaBuckets.set(w.id, {
+      wilayaId: w.id,
+      wilayaName: w.name,
+      branchesList: [],
+      ordersList: [],
+    });
+  }
+
+  for (const branch of branches) {
+    const wId = getBranchWilayaId(branch);
+    let bucket = perWilayaBuckets.get(wId);
+    if (!bucket) {
+      bucket = {
+        wilayaId: wId,
+        wilayaName: wilayaNameById.get(wId) ?? wId,
+        branchesList: [],
+        ordersList: [],
+      };
+      perWilayaBuckets.set(wId, bucket);
+    }
+    bucket.branchesList.push(branch);
+  }
+
+  for (const order of scopedOrders) {
+    const wId = resolveOrderWilayaId(order, branches, wilayas);
+    let bucket = perWilayaBuckets.get(wId);
+    if (!bucket) {
+      bucket = {
+        wilayaId: wId,
+        wilayaName: order.wilayaName?.trim() || wilayaNameById.get(wId) || 'أخرى',
+        branchesList: [],
+        ordersList: [],
+      };
+      perWilayaBuckets.set(wId, bucket);
+    }
+    bucket.ordersList.push(order);
+  }
+
+  const wilayaSummaries: WilayaRevenueSummary[] = [...perWilayaBuckets.values()].map((bucket) => {
+    const stats = computeOrderStats(bucket.ordersList, bucket.branchesList, 'all', now);
+    return {
+      wilayaId: bucket.wilayaId,
+      wilayaName: bucket.wilayaName,
+      branchesCount: bucket.branchesList.length,
+      ordersCount: stats.totalOrders,
+      mealsRevenue: stats.mealsRevenue,
+      deliveryRevenue: stats.deliveryRevenue,
+      totalRevenue: stats.totalRevenue,
+      avgOrderValue: stats.avgOrderValue,
+      revenueSharePct:
+        globalStats.totalRevenue > 0
+          ? Math.round((stats.totalRevenue / globalStats.totalRevenue) * 100)
+          : 0,
+      orderSharePct:
+        globalStats.totalOrders > 0
+          ? Math.round((stats.totalOrders / globalStats.totalOrders) * 100)
+          : 0,
+      branches: stats.branches.map((b) => ({
+        ...b,
+        wilayaId: bucket.wilayaId,
+        wilayaName: bucket.wilayaName,
+      })),
+    };
+  });
+
+  const allBranchesTagged = wilayaSummaries.flatMap((w) => w.branches);
+
+  if (selectedWilayaId === 'all') {
+    return {
+      global: globalStats,
+      wilayas: wilayaSummaries,
+      filtered: {
+        wilayaId: 'all',
+        wilayaName: 'كل الولايات',
+        totalOrders: globalStats.totalOrders,
+        mealsRevenue: globalStats.mealsRevenue,
+        deliveryRevenue: globalStats.deliveryRevenue,
+        totalRevenue: globalStats.totalRevenue,
+        avgOrderValue: globalStats.avgOrderValue,
+        branches: allBranchesTagged,
+      },
+    };
+  }
+
+  const activeSummary = wilayaSummaries.find((w) => w.wilayaId === selectedWilayaId);
+  if (!activeSummary) {
+    return {
+      global: globalStats,
+      wilayas: wilayaSummaries,
+      filtered: {
+        wilayaId: selectedWilayaId,
+        wilayaName: wilayaNameById.get(selectedWilayaId) ?? selectedWilayaId,
+        totalOrders: 0,
+        mealsRevenue: 0,
+        deliveryRevenue: 0,
+        totalRevenue: 0,
+        avgOrderValue: 0,
+        branches: [],
+      },
+    };
+  }
+
+  return {
+    global: globalStats,
+    wilayas: wilayaSummaries,
+    filtered: {
+      wilayaId: activeSummary.wilayaId,
+      wilayaName: activeSummary.wilayaName,
+      totalOrders: activeSummary.ordersCount,
+      mealsRevenue: activeSummary.mealsRevenue,
+      deliveryRevenue: activeSummary.deliveryRevenue,
+      totalRevenue: activeSummary.totalRevenue,
+      avgOrderValue: activeSummary.avgOrderValue,
+      branches: activeSummary.branches,
+    },
+  };
+}
+
+export interface InfoCommentEntry {
+  comment: ItemComment;
+  item: MenuItem;
+}
+
+export interface InfoWilayaSummary {
+  wilayaId: string;
+  wilayaName: string;
+  branchesCount: number;
+  ordersCount: number;
+  taggedCommentsCount: number;
+  taggedRepliesCount: number;
+  likesCount: number;
+}
+
+export interface InfoInsightsResult {
+  isGlobal: boolean;
+  selectedWilayaId: string;
+  selectedWilayaName: string;
+  branchesCount: number;
+  orders: OrderRecord[];
+  orderStats: GlobalOrderStats;
+  totalLikes: number;
+  totalCommentsOnly: number;
+  totalReplies: number;
+  totalCommentsAndReplies: number;
+  legacyUntaggedCommentsCount: number;
+  topLiked: RankedLikedItem[];
+  recentComments: InfoCommentEntry[];
+  wilayaSummaries: InfoWilayaSummary[];
+}
+
+export function computeInfoInsights(
+  menu: MenuItem[],
+  branches: BranchInfo[],
+  wilayas: Wilaya[],
+  orders: OrderRecord[],
+  likes: LikesMap,
+  comments: CommentsMap,
+  selectedWilayaId: string = 'all'
+): InfoInsightsResult {
+  const itemById = new Map(menu.map((m) => [m.id, m]));
+  const flatComments: InfoCommentEntry[] = Object.values(comments)
+    .flat()
+    .map((comment) => ({ comment, item: itemById.get(comment.itemId) }))
+    .filter((entry): entry is InfoCommentEntry => Boolean(entry.item))
+    .sort((a, b) => new Date(b.comment.createdAt).getTime() - new Date(a.comment.createdAt).getTime());
+
+  const wilayaSummaries: InfoWilayaSummary[] = wilayas.map((w) => {
+    const wBranches = branches.filter((b) => getBranchWilayaId(b) === w.id);
+    const wOrders = orders.filter((o) => resolveOrderWilayaId(o, branches, wilayas) === w.id);
+    const wTagged = flatComments.filter((e) => e.comment.wilayaId === w.id);
+    const wReplies = wTagged.reduce((s, e) => s + e.comment.replies.length, 0);
+    const wMenu =
+      wBranches.length > 0
+        ? menu.filter((item) => wBranches.some((b) => isItemAvailableInBranch(item, b.id)))
+        : menu;
+    const wLikes = wMenu.reduce((sum, item) => sum + (likes[item.id]?.count ?? 0), 0);
+
+    return {
+      wilayaId: w.id,
+      wilayaName: w.name,
+      branchesCount: wBranches.length,
+      ordersCount: wOrders.length,
+      taggedCommentsCount: wTagged.length,
+      taggedRepliesCount: wReplies,
+      likesCount: wLikes,
+    };
+  });
+
+  const legacyUntaggedCommentsCount = flatComments.filter((e) => !e.comment.wilayaId).length;
+  const isGlobal = selectedWilayaId === 'all';
+
+  if (isGlobal) {
+    const totalLikes = Object.values(likes).reduce((sum, entry) => sum + entry.count, 0);
+    const totalCommentsOnly = flatComments.length;
+    const totalReplies = flatComments.reduce((sum, e) => sum + e.comment.replies.length, 0);
+    return {
+      isGlobal: true,
+      selectedWilayaId: 'all',
+      selectedWilayaName: 'كل الولايات',
+      branchesCount: branches.length,
+      orders,
+      orderStats: computeOrderStats(orders, branches, 'all'),
+      totalLikes,
+      totalCommentsOnly,
+      totalReplies,
+      totalCommentsAndReplies: totalCommentsOnly + totalReplies,
+      legacyUntaggedCommentsCount,
+      topLiked: getTopLikedItems(menu, likes, comments, 8),
+      recentComments: flatComments.slice(0, 10),
+      wilayaSummaries,
+    };
+  }
+
+  const activeWilaya = wilayas.find((w) => w.id === selectedWilayaId);
+  const wBranches = branches.filter((b) => getBranchWilayaId(b) === selectedWilayaId);
+  const wOrders = orders.filter((o) => resolveOrderWilayaId(o, branches, wilayas) === selectedWilayaId);
+  const wMenu =
+    wBranches.length > 0
+      ? menu.filter((item) => wBranches.some((b) => isItemAvailableInBranch(item, b.id)))
+      : [];
+  const totalLikes = wMenu.reduce((sum, item) => sum + (likes[item.id]?.count ?? 0), 0);
+  const wTaggedComments = flatComments.filter((e) => e.comment.wilayaId === selectedWilayaId);
+  const totalCommentsOnly = wTaggedComments.length;
+  const totalReplies = wTaggedComments.reduce((sum, e) => sum + e.comment.replies.length, 0);
+
+  // Scoped comment counts map for top liked items in this wilaya
+  const scopedCommentsMap: CommentsMap = {};
+  for (const { comment } of wTaggedComments) {
+    const list = scopedCommentsMap[comment.itemId] ?? [];
+    list.push(comment);
+    scopedCommentsMap[comment.itemId] = list;
+  }
+
+  return {
+    isGlobal: false,
+    selectedWilayaId,
+    selectedWilayaName: activeWilaya?.name ?? selectedWilayaId,
+    branchesCount: wBranches.length,
+    orders: wOrders,
+    orderStats: computeOrderStats(wOrders, wBranches, 'all'),
+    totalLikes,
+    totalCommentsOnly,
+    totalReplies,
+    totalCommentsAndReplies: totalCommentsOnly + totalReplies,
+    legacyUntaggedCommentsCount,
+    topLiked: getTopLikedItems(wMenu, likes, scopedCommentsMap, 8),
+    recentComments: wTaggedComments.slice(0, 10),
+    wilayaSummaries,
+  };
 }
