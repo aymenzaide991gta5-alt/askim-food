@@ -228,7 +228,7 @@ REVOKE ALL ON public.store_settings FROM anon, authenticated;
 GRANT SELECT (id, whatsapp_number, delivery_fee, open_time, close_time, mode, reason, branch_overrides, updated_at)
   ON public.store_settings TO anon, authenticated;
 GRANT INSERT (id, whatsapp_number, delivery_fee, open_time, close_time, mode, reason, branch_overrides, updated_at),
-      UPDATE (whatsapp_number, delivery_fee, open_time, close_time, mode, reason, branch_overrides, updated_at)
+      UPDATE (id, whatsapp_number, delivery_fee, open_time, close_time, mode, reason, branch_overrides, updated_at)
   ON public.store_settings TO anon, authenticated;
 
 CREATE POLICY "Public read store_settings"

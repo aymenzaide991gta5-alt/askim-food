@@ -1052,8 +1052,20 @@
           SETTINGS.closeTime = document.getElementById('s-close').value || '22:00';
           SETTINGS.mode = document.getElementById('s-mode').value;
           SETTINGS.reason = document.getElementById('s-reason').value.trim();
-          await sbUpsert('store_settings', [{ id: 'default', whatsapp_number: SETTINGS.whatsappNumber, delivery_fee: SETTINGS.deliveryFee, open_time: SETTINGS.openTime, close_time: SETTINGS.closeTime, mode: SETTINGS.mode, reason: SETTINGS.reason, branch_overrides: SETTINGS.branchOverrides || {} }]);
-          toast('تم حفظ الإعدادات سحابياً');
+          const saved = await sbFetch('store_settings?id=eq.default', {
+            method: 'PATCH',
+            headers: { 'Prefer': 'return=minimal' },
+            body: JSON.stringify({
+              whatsapp_number: SETTINGS.whatsappNumber,
+              delivery_fee: SETTINGS.deliveryFee,
+              open_time: SETTINGS.openTime,
+              close_time: SETTINGS.closeTime,
+              mode: SETTINGS.mode,
+              reason: SETTINGS.reason,
+              branch_overrides: SETTINGS.branchOverrides || {}
+            })
+          });
+          toast(saved !== null ? 'تم حفظ الإعدادات سحابياً' : 'حُفظ محلياً لكن تعذّر الحفظ في Supabase — تحقق من الاتصال');
           renderAll();
         };
       } else if (adminTab === 'stats') {

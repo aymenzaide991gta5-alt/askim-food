@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   branchModelToRow,
   branchRowToModel,
+  buildPublicStoreSettingsPatch,
   categoryModelToRow,
   categoryRowToModel,
   menuItemModelToRow,
@@ -156,6 +157,11 @@ test('wilaya and store_settings admin_password rows round-trip without overwriti
   assert.equal(sRow.admin_password, 'myNewPass99');
   const sModel = storeSettingsRowToModel(sRow);
   assert.equal(sModel.adminPassword, 'myNewPass99');
+
+  const patch = buildPublicStoreSettingsPatch({ ...DEFAULT_STORE_SETTINGS, adminPassword: 'myNewPass99' });
+  assert.equal('id' in patch, false);
+  assert.equal('admin_password' in patch, false);
+  assert.equal(patch.whatsapp_number, DEFAULT_STORE_SETTINGS.whatsappNumber);
 });
 
 test('order row <-> model preserves items, subtotal, deliveryFee, and total', () => {

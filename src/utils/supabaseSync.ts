@@ -418,6 +418,17 @@ export function storeSettingsModelToRow(settings: StoreSettings): StoreSettingsR
   return row;
 }
 
+export function buildPublicStoreSettingsPatch(
+  settings: StoreSettings
+): Omit<StoreSettingsRow, 'id' | 'admin_password'> {
+  const {
+    id: _omittedId,
+    admin_password: _omittedPass,
+    ...patch
+  } = storeSettingsModelToRow(settings);
+  return patch;
+}
+
 export function orderRowToModel(row: OrderRow): OrderRecord {
   const order: OrderRecord = {
     id: row.id,
@@ -1001,11 +1012,10 @@ export async function upsertStoreSettingsRemote(
   branches: BranchInfo[]
 ): Promise<boolean> {
   try {
-    const { admin_password: _omittedPass, ...publicSettingsRow } =
-      storeSettingsModelToRow(settings);
+    const publicSettingsPatch = buildPublicStoreSettingsPatch(settings);
     const { error } = await supabase
       .from('store_settings')
-      .update(publicSettingsRow)
+      .update(publicSettingsPatch)
       .eq('id', 'default');
 
     if (branches.length > 0) {
@@ -1167,11 +1177,10 @@ export async function seedDefaultsToSupabase(
         .from('branches')
         .upsert(branchRows, { onConflict: 'id' }),
       (() => {
-        const { admin_password: _omittedPass, ...publicSettingsRow } =
-          storeSettingsModelToRow(settings);
+        const publicSettingsPatch = buildPublicStoreSettingsPatch(settings);
         return supabase
           .from('store_settings')
-          .update(publicSettingsRow)
+          .update(publicSettingsPatch)
           .eq('id', 'default');
       })(),
     ];
