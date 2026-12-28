@@ -1,12 +1,10 @@
 import { FormEvent, useEffect, useState } from 'react';
 import {
-  Download,
   Eye,
   EyeOff,
   MapPin,
   Pencil,
   Plus,
-  RotateCcw,
   Save,
   Trash2,
   X,
@@ -78,7 +76,7 @@ interface AdminModalProps {
   onOpenItemComments: (item: MenuItem) => void;
   onToggleCommentOwnerHeart: (itemId: number, commentId: string) => void;
   onClearOrders: () => void;
-  onResetDefaults: () => void;
+  onResetDefaults?: () => void;
   onNotify: (msg: string) => void;
 }
 
@@ -116,7 +114,6 @@ export function AdminModal({
   onOpenItemComments,
   onToggleCommentOwnerHeart,
   onClearOrders,
-  onResetDefaults,
   onNotify,
 }: AdminModalProps) {
   const [authenticated, setAuthenticated] = useState(false);
@@ -762,24 +759,6 @@ export function AdminModal({
                 الأقسام: <strong className="text-[#f7e300] tabular-nums">{categories.length}</strong> ·{' '}
                 الفروع: <strong className="text-[#f7e300] tabular-nums">{branches.length}</strong>
               </p>
-              <div className="flex flex-wrap gap-2">
-                <a
-                  href="/askim-food-index.html"
-                  download="index.html"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-bold text-white hover:border-[#f7e300] hover:text-[#f7e300]"
-                >
-                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                  تحميل index.html
-                </a>
-                <button
-                  type="button"
-                  onClick={onResetDefaults}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-bold text-neutral-300 hover:border-red-400 hover:text-red-300 cursor-pointer"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                  استعادة الأصل
-                </button>
-              </div>
             </div>
 
             {/* Clean section switcher tabs */}
