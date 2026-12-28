@@ -233,6 +233,8 @@ GRANT INSERT (id, whatsapp_number, delivery_fee, open_time, close_time, mode, re
 
 CREATE POLICY "Public read store_settings"
   ON public.store_settings FOR SELECT TO anon, authenticated USING (true);
+CREATE POLICY "Public insert store_settings"
+  ON public.store_settings FOR INSERT TO anon, authenticated WITH CHECK (id = 'default');
 CREATE POLICY "Public update store_settings"
   ON public.store_settings FOR UPDATE TO anon, authenticated USING (id = 'default') WITH CHECK (id = 'default');
 

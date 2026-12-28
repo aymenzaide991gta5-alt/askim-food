@@ -1001,9 +1001,12 @@ export async function upsertStoreSettingsRemote(
   branches: BranchInfo[]
 ): Promise<boolean> {
   try {
+    const { admin_password: _omittedPass, ...publicSettingsRow } =
+      storeSettingsModelToRow(settings);
     const { error } = await supabase
       .from('store_settings')
-      .upsert(storeSettingsModelToRow(settings), { onConflict: 'id' });
+      .update(publicSettingsRow)
+      .eq('id', 'default');
 
     if (branches.length > 0) {
       const rows = branches.map((b) => branchModelToRow(b, settings));
@@ -1163,9 +1166,14 @@ export async function seedDefaultsToSupabase(
       supabase
         .from('branches')
         .upsert(branchRows, { onConflict: 'id' }),
-      supabase
-        .from('store_settings')
-        .upsert(storeSettingsModelToRow(settings), { onConflict: 'id' }),
+      (() => {
+        const { admin_password: _omittedPass, ...publicSettingsRow } =
+          storeSettingsModelToRow(settings);
+        return supabase
+          .from('store_settings')
+          .update(publicSettingsRow)
+          .eq('id', 'default');
+      })(),
     ];
     if (wilayas.length > 0) {
       tasks.push(
