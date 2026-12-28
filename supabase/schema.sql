@@ -1,7 +1,10 @@
 -- ============================================================================
--- Askim Food (أشكيم فود) — Complete Supabase Schema, RLS, Realtime & Seed Data
+-- Askim Food (أشكيم فود) — Hardened Supabase Schema, RLS, RPCs & Seed Data
 -- Run this entire script once inside Supabase Dashboard -> SQL Editor -> New Query
 -- ============================================================================
+
+-- 0. Enable pgcrypto for secure bcrypt password hashing inside PostgreSQL
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 -- 1. Categories Table
 CREATE TABLE IF NOT EXISTS public.menu_categories (
@@ -20,7 +23,7 @@ CREATE TABLE IF NOT EXISTS public.menu_items (
   cat TEXT NOT NULL REFERENCES public.menu_categories(id) ON UPDATE CASCADE ON DELETE CASCADE,
   ar TEXT NOT NULL,
   fr TEXT NOT NULL,
-  price INTEGER NOT NULL CHECK (price >= 0),
+  price INTEGER NOT NULL CHECK (price >= 0 AND price <= 1000000),
   img TEXT NOT NULL DEFAULT '',
   note TEXT,
   volume_ml INTEGER,
@@ -72,49 +75,77 @@ CREATE TABLE IF NOT EXISTS public.delivery_zones (
   wilaya_id TEXT NOT NULL REFERENCES public.wilayas(id) ON UPDATE CASCADE ON DELETE CASCADE,
   branch_id TEXT NOT NULL REFERENCES public.branches(id) ON UPDATE CASCADE ON DELETE CASCADE,
   name TEXT NOT NULL,
-  price INTEGER NOT NULL CHECK (price >= 0),
+  price INTEGER NOT NULL CHECK (price >= 0 AND price <= 1000000),
   sort_order INTEGER NOT NULL DEFAULT 0,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- 6. Store Settings Table (main WhatsApp, delivery fee, global hours, admin password & branch overrides)
+-- 6. Store Settings Table (public settings + server-only bcrypt admin password hash)
 CREATE TABLE IF NOT EXISTS public.store_settings (
   id TEXT PRIMARY KEY DEFAULT 'default',
   whatsapp_number TEXT NOT NULL DEFAULT '213557005094',
-  delivery_fee INTEGER NOT NULL DEFAULT 100,
+  delivery_fee INTEGER NOT NULL DEFAULT 100 CHECK (delivery_fee >= 0 AND delivery_fee <= 1000000),
   open_time TEXT NOT NULL DEFAULT '11:00',
   close_time TEXT NOT NULL DEFAULT '22:00',
   mode TEXT NOT NULL DEFAULT 'auto',
   reason TEXT NOT NULL DEFAULT '',
-  admin_password TEXT NOT NULL DEFAULT 'askim2026',
+  admin_password TEXT NOT NULL DEFAULT '',
+  admin_password_hash TEXT,
   branch_overrides JSONB NOT NULL DEFAULT '{}'::jsonb,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS admin_password TEXT NOT NULL DEFAULT 'askim2026';
+ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS admin_password TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS admin_password_hash TEXT;
 
--- 7. Orders & Revenue Table (auto-logged when customers submit WhatsApp orders)
+-- 7. Orders & Revenue Table (validated strictly inside PostgreSQL via create_validated_order RPC)
 CREATE TABLE IF NOT EXISTS public.orders (
   id TEXT PRIMARY KEY,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   wilaya_name TEXT,
   zone_name TEXT,
   branch_id TEXT NOT NULL,
-  branch_name TEXT NOT NULL,
-  customer_name TEXT NOT NULL,
-  customer_phone TEXT NOT NULL,
-  address TEXT NOT NULL,
+  branch_name TEXT NOT NULL CHECK (char_length(branch_name) <= 80),
+  customer_name TEXT NOT NULL CHECK (char_length(customer_name) <= 80),
+  customer_phone TEXT NOT NULL CHECK (char_length(customer_phone) <= 24),
+  address TEXT NOT NULL CHECK (char_length(address) <= 240),
   items JSONB NOT NULL DEFAULT '[]'::jsonb,
-  subtotal INTEGER NOT NULL DEFAULT 0,
-  delivery_fee INTEGER NOT NULL DEFAULT 0,
-  total INTEGER NOT NULL DEFAULT 0
+  subtotal INTEGER NOT NULL DEFAULT 0 CHECK (subtotal >= 0),
+  delivery_fee INTEGER NOT NULL DEFAULT 0 CHECK (delivery_fee >= 0),
+  total INTEGER NOT NULL DEFAULT 0 CHECK (total >= 0 AND total = subtotal + delivery_fee)
 );
 ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS wilaya_name TEXT;
 ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS zone_name TEXT;
 
+-- Idempotent constraints upgrade for existing databases
+DO $$
+BEGIN
+  BEGIN
+    ALTER TABLE public.menu_items ADD CONSTRAINT menu_items_price_bounds CHECK (price >= 0 AND price <= 1000000);
+  EXCEPTION WHEN duplicate_object THEN NULL;
+  END;
+  BEGIN
+    ALTER TABLE public.delivery_zones ADD CONSTRAINT delivery_zones_price_bounds CHECK (price >= 0 AND price <= 1000000);
+  EXCEPTION WHEN duplicate_object THEN NULL;
+  END;
+  BEGIN
+    ALTER TABLE public.store_settings ADD CONSTRAINT store_settings_fee_bounds CHECK (delivery_fee >= 0 AND delivery_fee <= 1000000);
+  EXCEPTION WHEN duplicate_object THEN NULL;
+  END;
+  BEGIN
+    ALTER TABLE public.orders ADD CONSTRAINT orders_totals_check CHECK (subtotal >= 0 AND delivery_fee >= 0 AND total >= 0 AND total = subtotal + delivery_fee);
+  EXCEPTION WHEN duplicate_object THEN NULL;
+  END;
+  BEGIN
+    ALTER TABLE public.orders ADD CONSTRAINT orders_lengths_check CHECK (char_length(branch_name) <= 80 AND char_length(customer_name) <= 80 AND char_length(customer_phone) <= 24 AND char_length(address) <= 240);
+  EXCEPTION WHEN duplicate_object THEN NULL;
+  END;
+END
+$$;
+
 -- 8. Meal Star Likes Table
 CREATE TABLE IF NOT EXISTS public.item_likes (
   item_id BIGINT PRIMARY KEY,
-  count INTEGER NOT NULL DEFAULT 0,
+  count INTEGER NOT NULL DEFAULT 0 CHECK (count >= 0),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -125,7 +156,37 @@ CREATE TABLE IF NOT EXISTS public.item_comments (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- 10. Enable Row Level Security (RLS) + Full Public Policies (SELECT, INSERT, UPDATE, DELETE)
+-- 10. Migrate any legacy plaintext admin_password into bcrypt admin_password_hash & scrub plaintext
+INSERT INTO public.store_settings (id, whatsapp_number, delivery_fee, open_time, close_time, mode, reason, admin_password, admin_password_hash, branch_overrides)
+VALUES (
+  'default',
+  '213557005094',
+  100,
+  '11:00',
+  '22:00',
+  'auto',
+  '',
+  '',
+  crypt('askim.food', gen_salt('bf', 10)),
+  '{}'::jsonb
+)
+ON CONFLICT (id) DO NOTHING;
+
+UPDATE public.store_settings
+SET admin_password_hash = crypt(COALESCE(NULLIF(admin_password, ''), 'askim.food'), gen_salt('bf', 10)),
+    admin_password = ''
+WHERE id = 'default'
+  AND (admin_password_hash IS NULL OR admin_password_hash = '');
+
+UPDATE public.store_settings
+SET admin_password = ''
+WHERE id = 'default'
+  AND admin_password IS NOT NULL
+  AND admin_password <> ''
+  AND admin_password_hash IS NOT NULL
+  AND admin_password_hash <> '';
+
+-- 11. Hardened Row Level Security (RLS) & Column-Level Secret Protection
 ALTER TABLE public.menu_categories ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.menu_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.wilayas ENABLE ROW LEVEL SECURITY;
@@ -136,6 +197,7 @@ ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.item_likes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.item_comments ENABLE ROW LEVEL SECURITY;
 
+-- Drop any legacy wide-open policies first
 DO $$
 DECLARE
   t TEXT;
@@ -156,8 +218,45 @@ BEGIN
     EXECUTE format('DROP POLICY IF EXISTS "Public insert %s" ON public.%I;', t, t);
     EXECUTE format('DROP POLICY IF EXISTS "Public update %s" ON public.%I;', t, t);
     EXECUTE format('DROP POLICY IF EXISTS "Public delete %s" ON public.%I;', t, t);
+    EXECUTE format('DROP POLICY IF EXISTS "Auth manage %s" ON public.%I;', t, t);
+  END LOOP;
+END
+$$;
 
+-- 11a. Strictly lock secret password columns on store_settings (never readable/writable directly by clients)
+REVOKE ALL ON public.store_settings FROM anon, authenticated;
+GRANT SELECT (id, whatsapp_number, delivery_fee, open_time, close_time, mode, reason, branch_overrides, updated_at)
+  ON public.store_settings TO anon, authenticated;
+GRANT INSERT (id, whatsapp_number, delivery_fee, open_time, close_time, mode, reason, branch_overrides, updated_at),
+      UPDATE (whatsapp_number, delivery_fee, open_time, close_time, mode, reason, branch_overrides, updated_at)
+  ON public.store_settings TO anon, authenticated;
+
+CREATE POLICY "Public read store_settings"
+  ON public.store_settings FOR SELECT TO anon, authenticated USING (true);
+CREATE POLICY "Public update store_settings"
+  ON public.store_settings FOR UPDATE TO anon, authenticated USING (id = 'default') WITH CHECK (id = 'default');
+
+-- 11b. Strictly lock customer orders PII & prevent client-side price tampering
+-- All order creation goes through public.create_validated_order(...) RPC.
+-- All admin order reads/clears go through public.get_admin_orders(...) / public.clear_admin_orders(...).
+REVOKE ALL ON public.orders FROM anon, authenticated;
+
+-- 11c. Public catalog reads + interaction tables
+DO $$
+DECLARE
+  t TEXT;
+  catalog_tables TEXT[] := ARRAY[
+    'menu_categories',
+    'menu_items',
+    'wilayas',
+    'branches',
+    'delivery_zones'
+  ];
+BEGIN
+  FOREACH t IN ARRAY catalog_tables LOOP
     EXECUTE format('CREATE POLICY "Public read %s" ON public.%I FOR SELECT TO anon, authenticated USING (true);', t, t);
+    -- NOTE: For maximum lock-down once you switch Admin login to Supabase Auth (auth.users),
+    -- replace "TO anon, authenticated" below with "TO authenticated" (or remove direct anon writes).
     EXECUTE format('CREATE POLICY "Public insert %s" ON public.%I FOR INSERT TO anon, authenticated WITH CHECK (true);', t, t);
     EXECUTE format('CREATE POLICY "Public update %s" ON public.%I FOR UPDATE TO anon, authenticated USING (true) WITH CHECK (true);', t, t);
     EXECUTE format('CREATE POLICY "Public delete %s" ON public.%I FOR DELETE TO anon, authenticated USING (true);', t, t);
@@ -165,7 +264,238 @@ BEGIN
 END
 $$;
 
--- 11. Enable Supabase Realtime on all Askim Food tables
+-- Likes & comments: public read/upsert, non-negative likes check
+CREATE POLICY "Public read item_likes" ON public.item_likes FOR SELECT TO anon, authenticated USING (true);
+CREATE POLICY "Public insert item_likes" ON public.item_likes FOR INSERT TO anon, authenticated WITH CHECK (count >= 0);
+CREATE POLICY "Public update item_likes" ON public.item_likes FOR UPDATE TO anon, authenticated USING (true) WITH CHECK (count >= 0);
+
+CREATE POLICY "Public read item_comments" ON public.item_comments FOR SELECT TO anon, authenticated USING (true);
+CREATE POLICY "Public insert item_comments" ON public.item_comments FOR INSERT TO anon, authenticated WITH CHECK (jsonb_typeof(comments) = 'array');
+CREATE POLICY "Public update item_comments" ON public.item_comments FOR UPDATE TO anon, authenticated USING (true) WITH CHECK (jsonb_typeof(comments) = 'array');
+
+-- 12. Strictly Parameterized SECURITY DEFINER RPCs (Zero Dynamic SQL)
+
+-- 12a. Verify Admin Password against bcrypt hash without ever exposing the hash to clients
+CREATE OR REPLACE FUNCTION public.verify_admin_password(input_password TEXT)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  stored_hash TEXT;
+BEGIN
+  IF input_password IS NULL OR char_length(input_password) = 0 OR char_length(input_password) > 200 THEN
+    RETURN FALSE;
+  END IF;
+
+  SELECT admin_password_hash INTO stored_hash
+  FROM public.store_settings
+  WHERE id = 'default'
+  LIMIT 1;
+
+  IF stored_hash IS NULL OR stored_hash = '' THEN
+    RETURN FALSE;
+  END IF;
+
+  RETURN (crypt(input_password, stored_hash) = stored_hash);
+END;
+$$;
+
+-- 12b. Change Admin Password (requires valid old password, enforces min 6 chars, stores bcrypt hash)
+CREATE OR REPLACE FUNCTION public.change_admin_password(old_password TEXT, new_password TEXT)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+BEGIN
+  IF NOT public.verify_admin_password(old_password) THEN
+    RETURN FALSE;
+  END IF;
+
+  IF new_password IS NULL OR char_length(new_password) < 6 OR char_length(new_password) > 200 THEN
+    RAISE EXCEPTION 'Password must be between 6 and 200 characters';
+  END IF;
+
+  UPDATE public.store_settings
+  SET admin_password_hash = crypt(new_password, gen_salt('bf', 10)),
+      admin_password = '',
+      updated_at = now()
+  WHERE id = 'default';
+
+  RETURN TRUE;
+END;
+$$;
+
+-- 12c. Create Validated Order (ignores client prices; recomputes unit prices, delivery fee & total on server)
+CREATE OR REPLACE FUNCTION public.create_validated_order(
+  p_id TEXT,
+  p_wilaya_name TEXT,
+  p_zone_id TEXT,
+  p_branch_id TEXT,
+  p_branch_name TEXT,
+  p_customer_name TEXT,
+  p_customer_phone TEXT,
+  p_address TEXT,
+  p_items JSONB
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_elem JSONB;
+  v_item_id BIGINT;
+  v_qty INTEGER;
+  v_menu_row public.menu_items%ROWTYPE;
+  v_items_snapshot JSONB := '[]'::jsonb;
+  v_subtotal INTEGER := 0;
+  v_delivery_fee INTEGER := 0;
+  v_zone_name TEXT := NULL;
+  v_total INTEGER := 0;
+  v_order public.orders%ROWTYPE;
+  v_phone_digits TEXT;
+  v_order_id TEXT;
+BEGIN
+  IF p_items IS NULL OR jsonb_typeof(p_items) <> 'array' OR jsonb_array_length(p_items) = 0 THEN
+    RAISE EXCEPTION 'Order items are required';
+  END IF;
+  IF jsonb_array_length(p_items) > 50 THEN
+    RAISE EXCEPTION 'Too many line items';
+  END IF;
+
+  v_phone_digits := regexp_replace(COALESCE(p_customer_phone, ''), '\D', '', 'g');
+  IF char_length(v_phone_digits) < 8 OR char_length(v_phone_digits) > 15 THEN
+    RAISE EXCEPTION 'Invalid customer phone number';
+  END IF;
+
+  IF char_length(trim(COALESCE(p_customer_name, ''))) = 0
+     OR char_length(trim(COALESCE(p_address, ''))) = 0
+     OR char_length(trim(COALESCE(p_branch_name, ''))) = 0 THEN
+    RAISE EXCEPTION 'Missing required customer or branch fields';
+  END IF;
+
+  -- Recompute every line item strictly from authoritative menu_items prices
+  FOR v_elem IN SELECT * FROM jsonb_array_elements(p_items) LOOP
+    v_item_id := (v_elem->>'id')::BIGINT;
+    v_qty := LEAST(99, GREATEST(1, COALESCE((v_elem->>'qty')::INTEGER, 0)));
+
+    SELECT * INTO v_menu_row
+    FROM public.menu_items
+    WHERE id = v_item_id
+      AND available = true
+    LIMIT 1;
+
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Menu item % is unavailable or does not exist', v_item_id;
+    END IF;
+
+    v_subtotal := v_subtotal + (v_menu_row.price * v_qty);
+    v_items_snapshot := v_items_snapshot || jsonb_build_array(
+      jsonb_build_object(
+        'id', v_menu_row.id,
+        'ar', v_menu_row.ar,
+        'fr', v_menu_row.fr,
+        'price', v_menu_row.price,
+        'qty', v_qty
+      )
+    );
+  END LOOP;
+
+  -- Look up authoritative delivery fee from delivery_zones (fallback: store_settings.delivery_fee)
+  IF p_zone_id IS NOT NULL AND char_length(trim(p_zone_id)) > 0 THEN
+    SELECT name, price INTO v_zone_name, v_delivery_fee
+    FROM public.delivery_zones
+    WHERE id = p_zone_id
+    LIMIT 1;
+  END IF;
+
+  IF v_zone_name IS NULL THEN
+    SELECT COALESCE(delivery_fee, 0) INTO v_delivery_fee
+    FROM public.store_settings
+    WHERE id = 'default'
+    LIMIT 1;
+  END IF;
+
+  v_delivery_fee := GREATEST(0, COALESCE(v_delivery_fee, 0));
+  v_total := v_subtotal + v_delivery_fee;
+
+  v_order_id := left(COALESCE(NULLIF(trim(p_id), ''), 'ord_' || extract(epoch from now())::BIGINT::TEXT), 80);
+
+  INSERT INTO public.orders (
+    id, created_at, wilaya_name, zone_name, branch_id, branch_name,
+    customer_name, customer_phone, address, items, subtotal, delivery_fee, total
+  )
+  VALUES (
+    v_order_id,
+    now(),
+    NULLIF(left(trim(COALESCE(p_wilaya_name, '')), 60), ''),
+    v_zone_name,
+    left(COALESCE(NULLIF(trim(p_branch_id), ''), 'custom'), 60),
+    left(trim(p_branch_name), 80),
+    left(trim(p_customer_name), 80),
+    left(trim(p_customer_phone), 24),
+    left(trim(p_address), 240),
+    v_items_snapshot,
+    v_subtotal,
+    v_delivery_fee,
+    v_total
+  )
+  RETURNING * INTO v_order;
+
+  RETURN to_jsonb(v_order);
+END;
+$$;
+
+-- 12d. Password-verified admin reads & clears for customer orders
+CREATE OR REPLACE FUNCTION public.get_admin_orders(input_password TEXT)
+RETURNS SETOF public.orders
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+BEGIN
+  IF NOT public.verify_admin_password(input_password) THEN
+    RAISE EXCEPTION 'Unauthorized';
+  END IF;
+
+  RETURN QUERY
+  SELECT * FROM public.orders
+  ORDER BY created_at DESC;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.clear_admin_orders(input_password TEXT)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+BEGIN
+  IF NOT public.verify_admin_password(input_password) THEN
+    RAISE EXCEPTION 'Unauthorized';
+  END IF;
+
+  DELETE FROM public.orders WHERE id <> '';
+  RETURN TRUE;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.verify_admin_password(TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.change_admin_password(TEXT, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.create_validated_order(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, JSONB) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.get_admin_orders(TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.clear_admin_orders(TEXT) FROM PUBLIC;
+
+GRANT EXECUTE ON FUNCTION public.verify_admin_password(TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.change_admin_password(TEXT, TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.create_validated_order(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, JSONB) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_admin_orders(TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.clear_admin_orders(TEXT) TO anon, authenticated;
+
+-- 13. Enable Supabase Realtime on public catalog & interaction tables (orders excluded to prevent PII broadcasts)
 DO $$
 DECLARE
   t TEXT;
@@ -176,7 +506,6 @@ DECLARE
     'branches',
     'delivery_zones',
     'store_settings',
-    'orders',
     'item_likes',
     'item_comments'
   ];
@@ -192,22 +521,7 @@ BEGIN
 END
 $$;
 
--- 12. Seed Store Settings
-INSERT INTO public.store_settings (id, whatsapp_number, delivery_fee, open_time, close_time, mode, reason, admin_password, branch_overrides)
-VALUES (
-  'default',
-  '213557005094',
-  100,
-  '11:00',
-  '22:00',
-  'auto',
-  '',
-  'askim2026',
-  '{}'::jsonb
-)
-ON CONFLICT (id) DO NOTHING;
-
--- 13. Seed Wilayas
+-- 14. Seed Wilayas
 INSERT INTO public.wilayas (id, name, sort_order, whatsapp_number, open_time, close_time, min_delivery_fee)
 VALUES ('annaba', 'عنابة', 0, '213557005094', '11:00', '22:00', 100)
 ON CONFLICT (id) DO NOTHING;

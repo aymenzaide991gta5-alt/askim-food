@@ -11,6 +11,11 @@ import {
 import { DEFAULT_WILAYA_ID } from '../data/delivery';
 import { getBranchWilayaId } from './delivery';
 import { isItemAvailableInBranch } from './store';
+import {
+  MAX_AUTHOR_NAME_LENGTH,
+  MAX_COMMENT_LENGTH,
+  sanitizePlainText,
+} from './security';
 
 export const MAX_BRANCH_PHONES = 5;
 
@@ -53,9 +58,9 @@ export function addItemComment(
   id = `cmt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
   wilaya?: { id: string; name: string } | null
 ): CommentsMap {
-  const cleanText = text.trim();
+  const cleanText = sanitizePlainText(text, MAX_COMMENT_LENGTH);
   if (!cleanText) return comments;
-  const cleanAuthor = authorName.trim() || 'زبون أشكيم';
+  const cleanAuthor = sanitizePlainText(authorName, MAX_AUTHOR_NAME_LENGTH) || 'زبون أشكيم';
   const nextComment: ItemComment = {
     id,
     itemId,
@@ -121,10 +126,12 @@ export function addCommentReply(
   nowIso = new Date().toISOString(),
   id = `rpl_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
 ): CommentsMap {
-  const cleanText = text.trim();
+  const cleanText = sanitizePlainText(text, MAX_COMMENT_LENGTH);
   const list = comments[itemId];
   if (!cleanText || !list) return comments;
-  const cleanAuthor = isOwner ? authorName.trim() || 'مطعم أشكيم فود' : authorName.trim() || 'زبون أشكيم';
+  const cleanAuthor = isOwner
+    ? sanitizePlainText(authorName, MAX_AUTHOR_NAME_LENGTH) || 'مطعم أشكيم فود'
+    : sanitizePlainText(authorName, MAX_AUTHOR_NAME_LENGTH) || 'زبون أشكيم';
   return {
     ...comments,
     [itemId]: list.map((c) =>

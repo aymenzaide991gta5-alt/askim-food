@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Satellite } from 'lucide-react';
+import { Crosshair, Satellite } from 'lucide-react';
 import { CustomerLocation } from '../types/menu';
 
 const ESRI_SATELLITE_URL =
@@ -9,16 +9,23 @@ const ESRI_SATELLITE_URL =
 const ESRI_LABELS_URL =
   'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
 
+/**
+ * Exact SVG teardrop pin whose tip coordinate sits precisely at (17, 43)
+ * matching `iconSize: [34, 44]` and `iconAnchor: [17, 43]`.
+ * Zero CSS translate/rotate hacks -> zero drift across every zoom level (5..20).
+ */
 function createAskimPinIcon() {
   return L.divIcon({
     className: 'askim-leaflet-pin',
-    html: `<div style="width:32px;height:32px;display:flex;align-items:center;justify-content:center;position:relative;transform:translate(-50%,-100%);">
-      <div style="width:28px;height:28px;border-radius:9999px 9999px 9999px 0;transform:rotate(-45deg);background:#f7e300;border:2.5px solid #0a0a0a;box-shadow:0 4px 12px rgba(0,0,0,0.75);display:flex;align-items:center;justify-content:center;">
-        <div style="width:10px;height:10px;border-radius:9999px;background:#0a0a0a;transform:rotate(45deg);"></div>
-      </div>
-    </div>`,
-    iconSize: [0, 0],
-    iconAnchor: [0, 0],
+    html: `<svg xmlns="http://www.w3.org/2000/svg" width="34" height="44" viewBox="0 0 34 44" style="display:block;overflow:visible;filter:drop-shadow(0 3px 6px rgba(0,0,0,0.65));">
+  <ellipse cx="17" cy="43" rx="5" ry="2.2" fill="rgba(0,0,0,0.45)" />
+  <path d="M17 1.5C8.99 1.5 2.5 7.99 2.5 16c0 10.35 12.15 24.45 13.78 26.28a1 1 0 0 0 1.44 0C19.35 40.45 31.5 26.35 31.5 16 31.5 7.99 25.01 1.5 17 1.5Z" fill="#f7e300" stroke="#0a0a0a" stroke-width="2.5" stroke-linejoin="round" />
+  <circle cx="17" cy="15.5" r="6" fill="#0a0a0a" />
+  <circle cx="17" cy="15.5" r="2.2" fill="#f7e300" />
+</svg>`,
+    iconSize: [34, 44],
+    iconAnchor: [17, 43],
+    popupAnchor: [0, -40],
   });
 }
 
@@ -37,9 +44,10 @@ interface LeafletSatelliteMapProps {
 
 /**
  * Free, zero-API-key Leaflet map locked to Esri World Imagery Satellite tiles.
- * Uses `maxNativeZoom: 18` with `maxZoom: 20` so zooming deep in Algeria smoothly
- * upscales the highest-resolution real satellite tile instead of showing Esri's
- * grey "Map data not yet available" tile at z>=19.
+ * - Isolated to `dir="ltr"` so RTL Arabic pages never shift pins, drag deltas, or zoom anchors.
+ * - Exact pixel-anchored SVG pin (`[17, 43]`) locks permanently onto the selected rooftop across all zoom levels.
+ * - `maxNativeZoom: 18` + `maxZoom: 20` avoids Esri's grey missing-tile error when zooming deeply in Algeria.
+ * - Tuned inertia, fractional zoom (`zoomSnap: 0.25`), and `keepBuffer: 4` provide silky-smooth panning & zooming.
  */
 export function LeafletSatelliteMap({
   center,
@@ -56,23 +64,42 @@ export function LeafletSatelliteMap({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
-  const lastMoveNonceRef = useRef<number>(0);
+  const lastMoveNonceRef = useRef<number>(moveNonce);
   const onSelectRef = useRef(onSelectLocation);
+  const pinRef = useRef<CustomerLocation | null>(pin);
 
   useEffect(() => {
     onSelectRef.current = onSelectLocation;
   }, [onSelectLocation]);
 
-  // Initialize Leaflet satellite map once
+  useEffect(() => {
+    pinRef.current = pin;
+  }, [pin]);
+
+  // Initialize Leaflet satellite map once with smooth inertia & LTR anchor math
   useEffect(() => {
     const el = containerRef.current;
     if (!el || mapRef.current) return;
 
+    const initialTarget = pinRef.current ?? center;
+    const initialZoom = Math.min(zoom, 18);
+
     const map = L.map(el, {
-      center: [center.lat, center.lng],
-      zoom: Math.min(zoom, 18),
+      center: [initialTarget.lat, initialTarget.lng],
+      zoom: initialZoom,
       minZoom: 5,
       maxZoom: 20,
+      zoomSnap: 0.25,
+      zoomDelta: 0.5,
+      zoomAnimation: true,
+      fadeAnimation: true,
+      markerZoomAnimation: true,
+      inertia: true,
+      inertiaDeceleration: 2800,
+      wheelDebounceTime: 35,
+      wheelPxPerZoomLevel: 65,
+      touchZoom: true,
+      bounceAtZoomLimits: false,
       zoomControl: true,
       attributionControl: true,
       scrollWheelZoom: true,
@@ -81,6 +108,8 @@ export function LeafletSatelliteMap({
     L.tileLayer(ESRI_SATELLITE_URL, {
       maxNativeZoom: 18,
       maxZoom: 20,
+      updateWhenIdle: false,
+      keepBuffer: 4,
       attribution: 'Tiles &copy; Esri',
     }).addTo(map);
 
@@ -88,6 +117,8 @@ export function LeafletSatelliteMap({
       maxNativeZoom: 16,
       maxZoom: 20,
       opacity: 0.9,
+      updateWhenIdle: false,
+      keepBuffer: 3,
       pane: 'overlayPane',
     }).addTo(map);
 
@@ -103,14 +134,14 @@ export function LeafletSatelliteMap({
       });
     }
 
-    // Ensure proper tile sizing when mounted inside modals/drawers
+    // Recalculate tile dimensions without ever shifting the map center
     const invalidate = () => {
       if (mapRef.current) {
-        mapRef.current.invalidateSize({ animate: false });
+        mapRef.current.invalidateSize({ animate: false, pan: false });
       }
     };
-    const timer = window.setTimeout(invalidate, 120);
-    const timer2 = window.setTimeout(invalidate, 400);
+    const timer = window.setTimeout(invalidate, 100);
+    const timer2 = window.setTimeout(invalidate, 350);
     const resizeObserver =
       typeof ResizeObserver !== 'undefined' ? new ResizeObserver(invalidate) : null;
     resizeObserver?.observe(el);
@@ -127,15 +158,21 @@ export function LeafletSatelliteMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [interactive]);
 
-  // Sync camera strictly when moveNonce explicitly increments (never fights manual pan/zoom)
+  // Smooth camera transition strictly when moveNonce explicitly increments (never fights manual pan/zoom)
   useEffect(() => {
     const map = mapRef.current;
     if (!map || moveNonce === 0 || moveNonce === lastMoveNonceRef.current) return;
     lastMoveNonceRef.current = moveNonce;
-    map.setView([center.lat, center.lng], Math.min(zoom, 18), { animate: true });
+    const targetZoom = Math.min(zoom, 18);
+    map.stop();
+    map.flyTo([center.lat, center.lng], targetZoom, {
+      animate: true,
+      duration: 0.5,
+      easeLinearity: 0.25,
+    });
   }, [center.lat, center.lng, zoom, moveNonce]);
 
-  // Sync marker position and draggable handler
+  // Sync pixel-locked marker position and draggable handler
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -151,8 +188,11 @@ export function LeafletSatelliteMap({
     if (!markerRef.current) {
       const marker = L.marker([pin.lat, pin.lng], {
         draggable: interactive && draggablePin,
+        autoPan: true,
+        autoPanPadding: [40, 40],
         icon: createAskimPinIcon(),
         title: pinTitle,
+        riseOnHover: true,
       }).addTo(map);
 
       if (interactive && draggablePin) {
@@ -166,18 +206,35 @@ export function LeafletSatelliteMap({
       }
       markerRef.current = marker;
     } else {
-      markerRef.current.setLatLng([pin.lat, pin.lng]);
+      const cur = markerRef.current.getLatLng();
+      if (Math.abs(cur.lat - pin.lat) > 1e-7 || Math.abs(cur.lng - pin.lng) > 1e-7) {
+        markerRef.current.setLatLng([pin.lat, pin.lng]);
+      }
     }
   }, [pin, interactive, draggablePin, pinTitle]);
 
+  const handleRecenterPin = useCallback(() => {
+    const map = mapRef.current;
+    const target = pinRef.current;
+    if (!map || !target) return;
+    map.stop();
+    const nextZoom = Math.max(map.getZoom(), 17);
+    map.flyTo([target.lat, target.lng], Math.min(nextZoom, 18), {
+      animate: true,
+      duration: 0.45,
+    });
+  }, []);
+
   return (
     <div
+      dir="ltr"
       className={`relative w-full overflow-hidden rounded-lg border border-white/15 bg-[#0e1419] ${heightClassName}`}
       data-testid={testId}
       data-layer-mode="satellite"
     >
       <div
         ref={containerRef}
+        dir="ltr"
         className="h-full w-full z-0"
         style={{ background: '#0e1419' }}
       />
@@ -191,8 +248,25 @@ export function LeafletSatelliteMap({
         <span>أقمار صناعية</span>
       </div>
 
+      {/* Smooth recenter-on-pin button */}
+      {pin && (
+        <button
+          type="button"
+          onClick={handleRecenterPin}
+          data-testid="map-recenter-btn"
+          title="العودة إلى الموقع المحدد"
+          aria-label="العودة إلى الموقع المحدد"
+          className="absolute bottom-7 left-2 z-[400] inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#f7e300]/60 bg-[#0a0a0a]/90 text-[#f7e300] shadow-lg transition-colors hover:bg-[#f7e300] hover:text-[#0a0a0a] cursor-pointer"
+        >
+          <Crosshair className="h-4 w-4" aria-hidden="true" />
+        </button>
+      )}
+
       {interactive && (
-        <span className="pointer-events-none absolute bottom-1.5 right-2 z-[400] rounded bg-black/80 px-2 py-0.5 text-[10px] font-bold text-neutral-100 shadow">
+        <span
+          dir="rtl"
+          className="pointer-events-none absolute bottom-1.5 right-2 z-[400] rounded bg-black/80 px-2 py-0.5 text-[10px] font-bold text-neutral-100 shadow"
+        >
           اضغط أو اسحب الدبوس لتثبيت الموقع
         </span>
       )}

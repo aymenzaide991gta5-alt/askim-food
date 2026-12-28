@@ -29,6 +29,16 @@ import {
   resolveWilayaWhatsapp,
 } from '../utils/delivery';
 import { formatWhatsappDisplay, getClosedReasonText } from '../utils/store';
+import { fetchAuthoritativeCatalogForCheckout } from '../utils/supabaseSync';
+import {
+  MAX_ORDER_ADDRESS_LENGTH,
+  MAX_ORDER_NAME_LENGTH,
+  MAX_ORDER_PHONE_LENGTH,
+  sanitizeExternalUrl,
+  sanitizePlainText,
+  sanitizePrice,
+  sanitizeQuantity,
+} from '../utils/security';
 import { DeliveryMapPicker } from './DeliveryMapPicker';
 
 interface CartDrawerProps {
@@ -52,7 +62,7 @@ interface CartDrawerProps {
   onRemoveBatchItem: (batchId: string, itemId: number) => void;
   onRemoveBatch: (batchId: string) => void;
   onClearCart: () => void;
-  onOrderSubmitted: (order: OrderRecord) => void;
+  onOrderSubmitted: (order: OrderRecord, zoneId?: string | null) => void;
   onNotify: (msg: string) => void;
 }
 
@@ -92,6 +102,7 @@ export function CartDrawer({
     location: null,
   });
   const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const wasOpenRef = useRef(false);
   const lastDefaultBranchRef = useRef<string | undefined>(undefined);
   const lastDefaultWilayaRef = useRef<string | undefined>(undefined);
@@ -217,8 +228,9 @@ export function CartDrawer({
     !allClosed && selectedBranch && selectedBranchStatus && !selectedBranchStatus.isOpen
   );
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (submitting) return;
     if (allClosed) {
       setError(`المحل مغلق حالياً — ${getClosedReasonText(cartClosedStatus)}`);
       return;
@@ -231,6 +243,9 @@ export function CartDrawer({
     }
     const normalizedForm: OrderFormState = {
       ...form,
+      name: sanitizePlainText(form.name, MAX_ORDER_NAME_LENGTH),
+      phone: sanitizePlainText(form.phone, MAX_ORDER_PHONE_LENGTH),
+      address: sanitizePlainText(form.address, MAX_ORDER_ADDRESS_LENGTH),
       wilayaId: activeWilayaId,
       wilayaName: activeWilaya?.name ?? form.wilayaName ?? '',
       zoneId: selectedZone?.id ?? '',
@@ -245,47 +260,94 @@ export function CartDrawer({
       return;
     }
     setError(null);
-    const matchedBranch = branches.find((b) => b.name === normalizedForm.branch.trim());
-    const finalFee = resolveDeliveryFee(
-      deliveryZones,
-      matchedBranch?.id,
-      selectedZone?.id,
-      cartFallbackFee
-    );
-    const finalTotal = calculateTotal(subtotal, finalFee);
-    const orderRecord: OrderRecord = {
-      id: `ord_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      createdAt: new Date().toISOString(),
-      wilayaName: activeWilaya?.name || undefined,
-      zoneName: selectedZone?.name || undefined,
-      branchId: matchedBranch?.id ?? `custom_${normalizedForm.branch.trim()}`,
-      branchName: matchedBranch?.name ?? normalizedForm.branch.trim(),
-      customerName: normalizedForm.name.trim(),
-      customerPhone: normalizedForm.phone.trim(),
-      address: normalizedForm.address.trim(),
-      items: lines.map((l) => ({
-        id: l.id,
-        ar: l.ar,
-        fr: l.fr,
-        price: l.price,
-        qty: l.qty,
-      })),
-      subtotal,
-      deliveryFee: finalFee,
-      total: finalTotal,
-    };
-    onOrderSubmitted(orderRecord);
-    const url = buildWhatsAppUrl(lines, normalizedForm, cartWhatsapp.number, finalFee);
-    onNotify(
-      cartWhatsapp.isFallback
-        ? `تم تسجيل الطلب وإرساله إلى الرقم الافتراضي (${formatWhatsappDisplay(cartWhatsapp.number)})`
-        : `تم تسجيل الطلب وتجهيزه لواتساب ولاية ${activeWilaya?.name ?? ''}`
-    );
-    const a = document.createElement('a');
-    a.href = url;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    a.click();
+    setSubmitting(true);
+    try {
+      const matchedBranch = branches.find((b) => b.name === normalizedForm.branch.trim());
+      // Re-fetch authoritative live prices from Supabase to block localStorage price tampering
+      const authCatalog = await fetchAuthoritativeCatalogForCheckout();
+      const liveMenuById = authCatalog.menu
+        ? new Map(authCatalog.menu.map((m) => [m.id, m]))
+        : null;
+      const liveZones = authCatalog.deliveryZones ?? deliveryZones;
+      const liveWilaya =
+        (authCatalog.wilayas ?? wilayas).find((w) => w.id === activeWilayaId) ?? activeWilaya;
+      const liveFallbackFee = resolveWilayaMinDeliveryFee(liveWilaya, deliveryFee);
+
+      let priceChanged = false;
+      const authoritativeLines = lines
+        .map((line) => {
+          const qty = sanitizeQuantity(line.qty);
+          if (qty <= 0) return null;
+          const remoteItem = liveMenuById?.get(line.id);
+          const verifiedPrice = remoteItem
+            ? sanitizePrice(remoteItem.price, line.price)
+            : sanitizePrice(line.price, 0);
+          if (remoteItem && verifiedPrice !== line.price) {
+            priceChanged = true;
+          }
+          return {
+            ...line,
+            ar: remoteItem?.ar ?? line.ar,
+            fr: remoteItem?.fr ?? line.fr,
+            price: verifiedPrice,
+            qty,
+          };
+        })
+        .filter((l): l is CartLine => l !== null);
+
+      const finalSubtotal = calculateSubtotal(authoritativeLines);
+      const finalFee = resolveDeliveryFee(
+        liveZones,
+        matchedBranch?.id,
+        selectedZone?.id,
+        liveFallbackFee
+      );
+      if (finalFee !== effectiveDeliveryFee) {
+        priceChanged = true;
+      }
+      const finalTotal = calculateTotal(finalSubtotal, finalFee);
+      const orderRecord: OrderRecord = {
+        id: `ord_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        createdAt: new Date().toISOString(),
+        wilayaName: liveWilaya?.name || undefined,
+        zoneName: selectedZone?.name || undefined,
+        branchId: matchedBranch?.id ?? `custom_${normalizedForm.branch.trim()}`,
+        branchName: matchedBranch?.name ?? normalizedForm.branch.trim(),
+        customerName: normalizedForm.name,
+        customerPhone: normalizedForm.phone,
+        address: normalizedForm.address,
+        items: authoritativeLines.map((l) => ({
+          id: l.id,
+          ar: l.ar,
+          fr: l.fr,
+          price: l.price,
+          qty: l.qty,
+        })),
+        subtotal: finalSubtotal,
+        deliveryFee: finalFee,
+        total: finalTotal,
+      };
+      onOrderSubmitted(orderRecord, selectedZone?.id ?? null);
+      const liveWhatsapp = resolveWilayaWhatsapp(liveWilaya, whatsappNumber);
+      const rawUrl = buildWhatsAppUrl(authoritativeLines, normalizedForm, liveWhatsapp.number, finalFee);
+      const safeUrl = sanitizeExternalUrl(rawUrl);
+      onNotify(
+        priceChanged
+          ? `تم تحديث الأسعار الرسمية من الخادم — المجموع الفعلي: ${formatPrice(finalTotal)}`
+          : liveWhatsapp.isFallback
+            ? `تم تسجيل الطلب وإرساله إلى الرقم الافتراضي (${formatWhatsappDisplay(liveWhatsapp.number)})`
+            : `تم تسجيل الطلب وتجهيزه لواتساب ولاية ${liveWilaya?.name ?? ''}`
+      );
+      if (safeUrl) {
+        const a = document.createElement('a');
+        a.href = safeUrl;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.click();
+      }
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -625,6 +687,7 @@ export function CartDrawer({
               <input
                 id="order-name"
                 type="text"
+                maxLength={MAX_ORDER_NAME_LENGTH}
                 value={form.name}
                 onChange={(e) => {
                   setForm((prev) => ({ ...prev, name: e.target.value }));
@@ -643,6 +706,7 @@ export function CartDrawer({
                 id="order-phone"
                 type="tel"
                 dir="ltr"
+                maxLength={MAX_ORDER_PHONE_LENGTH}
                 value={form.phone}
                 onChange={(e) => {
                   setForm((prev) => ({ ...prev, phone: e.target.value }));
@@ -660,6 +724,7 @@ export function CartDrawer({
               <textarea
                 id="order-address"
                 rows={2}
+                maxLength={MAX_ORDER_ADDRESS_LENGTH}
                 value={form.address}
                 onChange={(e) => {
                   setForm((prev) => ({ ...prev, address: e.target.value }));
@@ -779,13 +844,16 @@ export function CartDrawer({
               <button
                 type="submit"
                 form="whatsapp-order-form"
+                disabled={submitting}
                 data-testid="cart-whatsapp-submit-btn"
                 data-whatsapp-number={cartWhatsapp.number}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#22c55e] px-5 py-3.5 text-sm font-black text-white transition-colors hover:bg-[#16a34a] focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2 cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#22c55e] px-5 py-3.5 text-sm font-black text-white transition-colors hover:bg-[#16a34a] disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2 cursor-pointer"
               >
                 <MessageCircle className="h-4 w-4" aria-hidden="true" />
                 <span>
-                  إرسال الطلب عبر واتساب {activeWilaya ? `(${activeWilaya.name})` : ''}
+                  {submitting
+                    ? 'جاري التحقق من الأسعار...'
+                    : `إرسال الطلب عبر واتساب ${activeWilaya ? `(${activeWilaya.name})` : ''}`}
                 </span>
               </button>
             </div>

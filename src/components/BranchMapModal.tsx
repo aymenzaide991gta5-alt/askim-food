@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { ExternalLink, MapPin, Phone, X } from 'lucide-react';
 import { BranchInfo } from '../types/menu';
 import { getBranchPhones } from '../utils/analytics';
+import { isValidCoordinates, sanitizeExternalUrl, sanitizeTelHref } from '../utils/security';
 import { LeafletSatelliteMap } from './LeafletSatelliteMap';
 
 interface BranchMapModalProps {
@@ -25,10 +26,12 @@ export function BranchMapModal({ branch, onClose }: BranchMapModalProps) {
 
   if (!branch) return null;
 
-  const loc = branch.location ?? null;
-  const mapsUrl = loc
-    ? `https://www.google.com/maps/dir/?api=1&destination=${loc.lat.toFixed(6)},${loc.lng.toFixed(6)}`
-    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`Askim Food ${branch.name} ${branch.address} Algeria`)}`;
+  const loc = isValidCoordinates(branch.location) ? branch.location : null;
+  const mapsUrl = sanitizeExternalUrl(
+    loc
+      ? `https://www.google.com/maps/dir/?api=1&destination=${loc.lat.toFixed(6)},${loc.lng.toFixed(6)}`
+      : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`Askim Food ${branch.name} ${branch.address} Algeria`)}`
+  );
 
   return (
     <div
@@ -57,7 +60,7 @@ export function BranchMapModal({ branch, onClose }: BranchMapModalProps) {
                 <a
                   key={phone}
                   dir="ltr"
-                  href={`tel:${phone}`}
+                  href={sanitizeTelHref(phone) || undefined}
                   className="inline-flex items-center gap-1.5 font-latin text-sm font-bold text-[#f7e300] hover:underline tabular-nums"
                 >
                   <Phone className="h-3.5 w-3.5" aria-hidden="true" />

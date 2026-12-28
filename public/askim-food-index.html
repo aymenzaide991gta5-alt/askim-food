@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>أشكيم فود — Askim Food عنابة | القائمة الكاملة والطلب السريع</title>
   <meta name="description" content="أشكيم فود عنابة - القائمة الرسمية الكاملة والطلب السريع عبر واتساب" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; base-uri 'self'; form-action 'self' https://wa.me;" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
@@ -341,6 +343,43 @@
     let adminDeliveryBranchId = 'elhadjar';
 
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const safeKey = (k) => k && k !== '__proto__' && k !== 'constructor' && k !== 'prototype';
+    const safeUrl = (raw) => {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      if (/^\/(?!\/)/.test(s)) return s;
+      try {
+        const u = new URL(s);
+        return (u.protocol === 'https:' || u.protocol === 'http:') ? u.toString() : '';
+      } catch { return ''; }
+    };
+    const safeImg = (raw) => {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      if (/^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(s)) return s;
+      return safeUrl(s);
+    };
+    const safeTel = (raw) => {
+      const cleaned = String(raw || '').replace(/[^\d+]/g, '');
+      return cleaned.length >= 6 ? 'tel:' + cleaned : '';
+    };
+    const safePrice = (v) => {
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 && n <= 1000000 ? Math.round(n) : 0;
+    };
+    const safeQty = (v) => {
+      const n = Math.floor(Number(v));
+      return Number.isFinite(n) && n >= 1 ? Math.min(99, n) : 0;
+    };
+    const safeCoords = (loc) => {
+      if (!loc || typeof loc !== 'object') return null;
+      const lat = Number(loc.lat), lng = Number(loc.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+      return { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) };
+    };
+    let adminAuthenticated = false;
+    let adminFailedAttempts = 0;
+    let adminLockedUntil = 0;
     const toast = (msg) => {
       const el = document.getElementById('toast');
       el.textContent = msg;
@@ -453,71 +492,119 @@
       });
     }
 
+    async function sbRpc(fnName, payload) {
+      try {
+        const res = await fetch(SUPABASE_URL + '/rest/v1/rpc/' + encodeURIComponent(fnName), {
+          method: 'POST',
+          headers: {
+            'apikey': SUPABASE_KEY,
+            'Authorization': 'Bearer ' + SUPABASE_KEY,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(payload || {})
+        });
+        if (!res.ok) return { ok: false, status: res.status };
+        const text = await res.text();
+        return { ok: true, data: text ? JSON.parse(text) : null };
+      } catch {
+        return { ok: false, status: 0 };
+      }
+    }
+
+    async function loadOrdersIfAdmin() {
+      if (!adminAuthenticated) return;
+      const orders = await sbFetch('orders?select=id,created_at,wilaya_name,zone_name,branch_id,branch_name,customer_name,customer_phone,address,items,subtotal,delivery_fee,total&order=created_at.desc');
+      if (Array.isArray(orders)) {
+        ORDERS = orders.map((o) => {
+          const items = Array.isArray(o.items) ? o.items.map((it) => ({
+            id: Number(it.id) || 0,
+            ar: String(it.ar || ''),
+            fr: String(it.fr || ''),
+            price: safePrice(it.price),
+            qty: safeQty(it.qty) || 1
+          })) : [];
+          const sub = items.reduce((s, it) => s + it.price * it.qty, 0);
+          const fee = safePrice(o.delivery_fee);
+          return {
+            id: String(o.id || ''), createdAt: o.created_at, wilayaName: String(o.wilaya_name || ''), zoneName: String(o.zone_name || ''),
+            branchId: String(o.branch_id || ''), branchName: String(o.branch_name || ''),
+            customerName: String(o.customer_name || ''), customerPhone: String(o.customer_phone || ''), address: String(o.address || ''),
+            items, subtotal: sub, deliveryFee: fee, total: sub + fee
+          };
+        });
+      }
+    }
+
     async function loadFromSupabase() {
-      const [cats, items, wilayas, zones, branches, settingsRows, orders, likes] = await Promise.all([
-        sbFetch('menu_categories?select=*&order=sort_order.asc'),
-        sbFetch('menu_items?select=*&order=sort_order.asc,id.asc'),
-        sbFetch('wilayas?select=*&order=sort_order.asc'),
-        sbFetch('delivery_zones?select=*&order=sort_order.asc'),
-        sbFetch('branches?select=*&order=created_at.asc'),
-        sbFetch('store_settings?select=*&id=eq.default'),
-        sbFetch('orders?select=*&order=created_at.desc'),
-        sbFetch('item_likes?select=*')
+      const [cats, items, wilayas, zones, branches, settingsRows, likes] = await Promise.all([
+        sbFetch('menu_categories?select=id,ar,fr,image,group_id,sort_order&order=sort_order.asc'),
+        sbFetch('menu_items?select=id,cat,ar,fr,price,img,note,volume_ml,ingredients,available,branch_availability,sort_order&order=sort_order.asc,id.asc'),
+        sbFetch('wilayas?select=id,name,sort_order,whatsapp_number,open_time,close_time,min_delivery_fee&order=sort_order.asc'),
+        sbFetch('delivery_zones?select=id,wilaya_id,branch_id,name,price,sort_order&order=sort_order.asc'),
+        sbFetch('branches?select=id,wilaya_id,name,address,phone,phones,google_maps_url,location,open_time,close_time,is_open,status_mode,closed_reason,created_at&order=created_at.asc'),
+        sbFetch('store_settings?select=id,whatsapp_number,delivery_fee,open_time,close_time,mode,reason,branch_overrides&id=eq.default'),
+        sbFetch('item_likes?select=item_id,count')
       ]);
 
       if (Array.isArray(cats) && cats.length) {
-        CATEGORIES = cats.map((c) => ({ id: c.id, ar: c.ar, fr: c.fr, image: c.image || '', group: c.group_id || 'extras' }));
+        CATEGORIES = cats.map((c) => ({ id: String(c.id || ''), ar: String(c.ar || ''), fr: String(c.fr || ''), image: safeImg(c.image), group: String(c.group_id || 'extras') }));
       }
       if (Array.isArray(items) && items.length) {
-        ITEMS = items.map((m) => ({
-          id: Number(m.id), cat: m.cat, ar: m.ar, fr: m.fr, price: Number(m.price),
-          img: m.img || '', note: m.note || '', volumeMl: m.volume_ml,
-          ingredients: m.ingredients || '', available: m.available !== false,
-          branchAvailability: m.branch_availability || {}
-        }));
+        ITEMS = items.map((m) => {
+          const cleanAvail = {};
+          if (m.branch_availability && typeof m.branch_availability === 'object') {
+            Object.entries(m.branch_availability).forEach(([k, v]) => {
+              if (safeKey(k) && typeof v === 'boolean') cleanAvail[k] = v;
+            });
+          }
+          return {
+            id: Number(m.id), cat: String(m.cat || ''), ar: String(m.ar || ''), fr: String(m.fr || ''), price: safePrice(m.price),
+            img: safeImg(m.img), note: String(m.note || ''), volumeMl: m.volume_ml,
+            ingredients: String(m.ingredients || ''), available: m.available !== false,
+            branchAvailability: cleanAvail
+          };
+        });
       }
       if (Array.isArray(wilayas) && wilayas.length) {
-        WILAYAS = wilayas.map((w) => ({ id: w.id, name: w.name }));
+        WILAYAS = wilayas.map((w) => ({ id: String(w.id || ''), name: String(w.name || '') }));
       }
       if (Array.isArray(zones) && zones.length) {
         DELIVERY_ZONES = zones.map((z) => ({
-          id: z.id, wilayaId: z.wilaya_id || 'annaba', branchId: z.branch_id,
-          name: z.name, price: Math.max(0, Number(z.price) || 0)
+          id: String(z.id || ''), wilayaId: String(z.wilaya_id || 'annaba'), branchId: String(z.branch_id || ''),
+          name: String(z.name || ''), price: safePrice(z.price)
         }));
       }
       if (Array.isArray(branches) && branches.length) {
         BRANCHES = branches.map((b) => ({
-          id: b.id, wilayaId: b.wilaya_id || 'annaba', name: b.name, address: b.address || '', phone: b.phone || '',
-          phones: Array.isArray(b.phones) && b.phones.length ? b.phones : (b.phone ? [b.phone] : []),
-          googleMapsUrl: b.google_maps_url || '', location: b.location || null,
-          openTime: b.open_time || SETTINGS.openTime, closeTime: b.close_time || SETTINGS.closeTime,
-          isOpen: b.is_open !== false, statusMode: b.status_mode || 'auto', closedReason: b.closed_reason || ''
+          id: String(b.id || ''), wilayaId: String(b.wilaya_id || 'annaba'), name: String(b.name || ''), address: String(b.address || ''), phone: String(b.phone || ''),
+          phones: Array.isArray(b.phones) && b.phones.length ? b.phones.map(String) : (b.phone ? [String(b.phone)] : []),
+          googleMapsUrl: safeUrl(b.google_maps_url), location: safeCoords(b.location),
+          openTime: String(b.open_time || SETTINGS.openTime), closeTime: String(b.close_time || SETTINGS.closeTime),
+          isOpen: b.is_open !== false, statusMode: String(b.status_mode || 'auto'), closedReason: String(b.closed_reason || '')
         }));
       }
       if (Array.isArray(settingsRows) && settingsRows[0]) {
         const s = settingsRows[0];
+        const cleanOv = {};
+        if (s.branch_overrides && typeof s.branch_overrides === 'object') {
+          Object.entries(s.branch_overrides).forEach(([k, v]) => {
+            if (safeKey(k) && v && typeof v === 'object') cleanOv[k] = { mode: String(v.mode || 'auto'), reason: String(v.reason || '').slice(0, 200) };
+          });
+        }
         SETTINGS = {
-          whatsappNumber: s.whatsapp_number || SETTINGS.whatsappNumber,
-          deliveryFee: Number.isFinite(Number(s.delivery_fee)) ? Number(s.delivery_fee) : SETTINGS.deliveryFee,
-          openTime: s.open_time || SETTINGS.openTime,
-          closeTime: s.close_time || SETTINGS.closeTime,
-          mode: s.mode || 'auto',
-          reason: s.reason || '',
-          branchOverrides: s.branch_overrides || {}
+          whatsappNumber: String(s.whatsapp_number || SETTINGS.whatsappNumber).replace(/\D/g, '') || SETTINGS.whatsappNumber,
+          deliveryFee: safePrice(s.delivery_fee),
+          openTime: String(s.open_time || SETTINGS.openTime),
+          closeTime: String(s.close_time || SETTINGS.closeTime),
+          mode: String(s.mode || 'auto'),
+          reason: String(s.reason || '').slice(0, 200),
+          branchOverrides: cleanOv
         };
       }
-      if (Array.isArray(orders)) {
-        ORDERS = orders.map((o) => ({
-          id: o.id, createdAt: o.created_at, wilayaName: o.wilaya_name || '', zoneName: o.zone_name || '',
-          branchId: o.branch_id, branchName: o.branch_name,
-          customerName: o.customer_name, customerPhone: o.customer_phone, address: o.address,
-          items: o.items || [], subtotal: Number(o.subtotal) || 0,
-          deliveryFee: Number(o.delivery_fee) || 0, total: Number(o.total) || 0
-        }));
-      }
       if (Array.isArray(likes)) {
-        likes.forEach((l) => { LIKES[Number(l.item_id)] = Number(l.count) || 0; });
+        likes.forEach((l) => { LIKES[Number(l.item_id)] = Math.max(0, Number(l.count) || 0); });
       }
+      if (adminAuthenticated) await loadOrdersIfAdmin();
       renderAll();
     }
 
@@ -552,7 +639,7 @@
       const list = offers.length ? offers : ITEMS.slice(0, 1);
       if (list.length) {
         const o = list[heroIdx % list.length];
-        document.getElementById('hero-img').src = o.img || '/src/assets/images/hero_askim_feast_1798240536140.jpg';
+        document.getElementById('hero-img').src = safeImg(o.img) || '/src/assets/images/hero_askim_feast_1798240536140.jpg';
         document.getElementById('hero-title').textContent = o.ar;
         document.getElementById('hero-desc').textContent = o.note || o.fr;
         document.getElementById('hero-price').textContent = o.price;
@@ -567,7 +654,7 @@
       stEl.style.color = anyOpen ? '#34d399' : '#f87171';
       document.getElementById('strip-delivery').textContent = SETTINGS.deliveryFee + ' دج';
       document.getElementById('cart-delivery').textContent = SETTINGS.deliveryFee + ' دج';
-      const waHref = 'https://wa.me/' + SETTINGS.whatsappNumber;
+      const waHref = 'https://wa.me/' + String(SETTINGS.whatsappNumber || '').replace(/\D/g, '');
       const waLabel = waDisplay(SETTINGS.whatsappNumber);
       document.getElementById('strip-wa').href = waHref;
       document.getElementById('strip-wa').textContent = waLabel;
@@ -652,8 +739,11 @@
 
       document.getElementById('footer-branches').innerHTML = BRANCHES.map((b) => {
         const st = evalBranch(b);
-        const url = b.googleMapsUrl || (b.location ? 'https://www.google.com/maps?q=' + b.location.lat + ',' + b.location.lng : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Askim Food ' + b.name));
-        return '<div style="margin-bottom:10px;font-size:13px"><strong>' + esc(b.name) + '</strong> <span class="badge ' + (st.isOpen ? 'b-open' : 'b-closed') + '">' + (st.isOpen ? 'مفتوح' : 'مغلق') + '</span><div style="color:#a8a8a8">' + esc(b.address) + ' — <a href="tel:' + esc(b.phone) + '" style="color:#f7e300">' + esc(b.phone) + '</a> <a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" style="color:#f7e300">📍 الخريطة</a></div></div>';
+        const loc = safeCoords(b.location);
+        const url = safeUrl(b.googleMapsUrl) || (loc ? 'https://www.google.com/maps?q=' + loc.lat + ',' + loc.lng : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Askim Food ' + b.name));
+        const telHref = safeTel(b.phone);
+        const phoneHtml = telHref ? '<a href="' + esc(telHref) + '" style="color:#f7e300">' + esc(b.phone) + '</a>' : esc(b.phone);
+        return '<div style="margin-bottom:10px;font-size:13px"><strong>' + esc(b.name) + '</strong> <span class="badge ' + (st.isOpen ? 'b-open' : 'b-closed') + '">' + (st.isOpen ? 'مفتوح' : 'مغلق') + '</span><div style="color:#a8a8a8">' + esc(b.address) + ' — ' + phoneHtml + ' <a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" style="color:#f7e300">📍 الخريطة</a></div></div>';
       }).join('');
 
       syncCartBranchOptions(true);
@@ -719,15 +809,19 @@
         const rows = list.map((it) => {
           const avail = itemAvailInBranch(it, selectedBranchId) && brOpen;
           const likeCount = LIKES[it.id] || 0;
-          const thumb = it.img ? '<button type="button" class="item-thumb" data-zoom="' + esc(it.img) + '" data-title="' + esc(it.ar) + '"><img src="' + esc(it.img) + '" alt="' + esc(it.ar) + '" loading="lazy" /></button>' : '<button type="button" class="item-thumb" data-zoom="" data-title="' + esc(it.ar) + '">?</button>';
-          return '<div class="row">' + thumb + '<div style="flex:1;min-width:160px"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><strong>' + esc(it.ar) + '</strong><span class="avail-dot ' + (avail ? 'avail-on' : 'avail-off') + '">' + (avail ? 'متوفر' : 'غير متوفر') + '</span></div><div style="font-size:12px;color:#a8a8a8">' + esc(it.fr) + (it.note ? ' — ' + esc(it.note) : '') + '</div><div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button type="button" class="btn btn-g" style="padding:3px 9px;font-size:11px" data-ing="' + it.id + '">المكونات</button><button type="button" class="btn btn-g" style="padding:3px 9px;font-size:11px" data-like="' + it.id + '">★ ' + likeCount + '</button></div><div id="ing-' + it.id + '" class="ing-box">' + esc(it.ingredients || it.note || 'محضر طازجاً في أشكيم فود') + '</div></div><div style="display:flex;align-items:center;gap:10px"><span class="price">' + it.price + ' دج</span><button class="btn ' + (avail ? 'btn-y' : 'btn-r') + '" style="padding:6px 12px" type="button" data-add="' + it.id + '">' + (avail ? '+' : '×') + '</button></div></div>';
+          const safeItImg = safeImg(it.img);
+          const safeCatImg = safeImg(c.image);
+          const safeItId = Number(it.id) || 0;
+          const thumb = safeItImg ? '<button type="button" class="item-thumb" data-zoom="' + esc(safeItImg) + '" data-title="' + esc(it.ar) + '"><img src="' + esc(safeItImg) + '" alt="' + esc(it.ar) + '" loading="lazy" /></button>' : '<button type="button" class="item-thumb" data-zoom="" data-title="' + esc(it.ar) + '">?</button>';
+          return '<div class="row">' + thumb + '<div style="flex:1;min-width:160px"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><strong>' + esc(it.ar) + '</strong><span class="avail-dot ' + (avail ? 'avail-on' : 'avail-off') + '">' + (avail ? 'متوفر' : 'غير متوفر') + '</span></div><div style="font-size:12px;color:#a8a8a8">' + esc(it.fr) + (it.note ? ' — ' + esc(it.note) : '') + '</div><div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button type="button" class="btn btn-g" style="padding:3px 9px;font-size:11px" data-ing="' + esc(safeItId) + '">المكونات</button><button type="button" class="btn btn-g" style="padding:3px 9px;font-size:11px" data-like="' + esc(safeItId) + '">★ ' + esc(likeCount) + '</button></div><div id="ing-' + esc(safeItId) + '" class="ing-box">' + esc(it.ingredients || it.note || 'محضر طازجاً في أشكيم فود') + '</div></div><div style="display:flex;align-items:center;gap:10px"><span class="price">' + esc(safePrice(it.price)) + ' دج</span><button class="btn ' + (avail ? 'btn-y' : 'btn-r') + '" style="padding:6px 12px" type="button" data-add="' + esc(safeItId) + '">' + (avail ? '+' : '×') + '</button></div></div>';
         }).join('');
-        return '<section><div class="cat-head"><button type="button" class="cat-thumb-btn" data-zoom="' + esc(c.image) + '" data-title="' + esc(c.ar) + '"><img src="' + esc(c.image) + '" alt="' + esc(c.ar) + '" loading="lazy" /></button><div class="brush">' + esc(c.ar) + '</div></div><div class="menu-grid"><div class="rows">' + rows + '</div><div class="sticky-photo"><button type="button" class="sticky-photo-btn" data-zoom="' + esc(c.image) + '" data-title="' + esc(c.ar) + '"><img src="' + esc(c.image) + '" alt="' + esc(c.ar) + '" loading="lazy" /></button><div style="margin-top:10px;font-weight:800;color:#f7e300">' + esc(c.ar) + '</div></div></div></section>';
+        const cImg = safeImg(c.image);
+        return '<section><div class="cat-head"><button type="button" class="cat-thumb-btn" data-zoom="' + esc(cImg) + '" data-title="' + esc(c.ar) + '"><img src="' + esc(cImg) + '" alt="' + esc(c.ar) + '" loading="lazy" /></button><div class="brush">' + esc(c.ar) + '</div></div><div class="menu-grid"><div class="rows">' + rows + '</div><div class="sticky-photo"><button type="button" class="sticky-photo-btn" data-zoom="' + esc(cImg) + '" data-title="' + esc(c.ar) + '"><img src="' + esc(cImg) + '" alt="' + esc(c.ar) + '" loading="lazy" /></button><div style="margin-top:10px;font-weight:800;color:#f7e300">' + esc(c.ar) + '</div></div></div></section>';
       }).join('');
       const el = document.getElementById('menu-sections');
       el.innerHTML = html || '<p style="text-align:center;color:#a8a8a8;padding:30px">لا توجد نتائج مطابقة.</p>';
       el.querySelectorAll('[data-add]').forEach((b) => b.onclick = () => addCart(Number(b.dataset.add)));
-      el.querySelectorAll('[data-ing]').forEach((b) => b.onclick = () => document.getElementById('ing-' + b.dataset.ing).classList.toggle('open'));
+      el.querySelectorAll('[data-ing]').forEach((b) => b.onclick = () => document.getElementById('ing-' + b.dataset.ing)?.classList.toggle('open'));
       el.querySelectorAll('[data-like]').forEach((b) => b.onclick = async () => {
         const id = Number(b.dataset.like);
         LIKES[id] = (LIKES[id] || 0) + 1;
@@ -736,8 +830,9 @@
       });
       el.querySelectorAll('[data-zoom]').forEach((b) => b.onclick = () => {
         const img = document.getElementById('lightbox-img'), qEl = document.getElementById('lightbox-q');
-        if (b.dataset.zoom) { img.src = b.dataset.zoom; img.style.display = 'inline-block'; qEl.style.display = 'none'; }
-        else { img.style.display = 'none'; qEl.style.display = 'flex'; }
+        const zoomSrc = safeImg(b.dataset.zoom);
+        if (zoomSrc) { img.src = zoomSrc; img.style.display = 'inline-block'; qEl.style.display = 'none'; }
+        else { img.removeAttribute('src'); img.style.display = 'none'; qEl.style.display = 'flex'; }
         document.getElementById('lightbox-title').textContent = b.dataset.title || '';
         document.getElementById('lightbox').classList.add('open');
       });
@@ -749,25 +844,27 @@
       const br = BRANCHES.find((b) => b.id === selectedBranchId);
       if (br && !evalBranch(br).isOpen) { toast('هذا الفرع مغلق حالياً'); return; }
       if (!itemAvailInBranch(it, selectedBranchId)) { toast('عذراً، هذه الوجبة غير متوفرة حالياً'); return; }
-      cart[id] = (cart[id] || 0) + 1;
+      cart[id] = Math.min(99, (safeQty(cart[id]) || 0) + 1);
       updateCartUI();
       toast('أضيفت ' + it.ar + ' للسلة');
     }
 
     function updateCartUI() {
-      const entries = Object.entries(cart).filter(([, q]) => q > 0);
-      document.getElementById('cart-count').textContent = entries.reduce((s, [, q]) => s + q, 0);
+      const entries = Object.entries(cart).filter(([k, q]) => safeKey(k) && safeQty(q) > 0);
+      document.getElementById('cart-count').textContent = entries.reduce((s, [, q]) => s + safeQty(q), 0);
       let sub = 0;
       const html = entries.map(([id, q]) => {
+        const qty = safeQty(q);
         const it = ITEMS.find((x) => x.id === Number(id));
-        if (!it) return '';
-        sub += it.price * q;
-        return '<div class="row"><div><strong>' + esc(it.ar) + '</strong><div style="font-size:12px;color:#f7e300">' + it.price + ' دج × ' + q + '</div></div><div style="display:flex;gap:6px"><button type="button" class="btn btn-g" style="padding:4px 10px" data-dec="' + id + '">-</button><button type="button" class="btn btn-y" style="padding:4px 10px" data-inc="' + id + '">+</button></div></div>';
+        if (!it || !qty) return '';
+        const unit = safePrice(it.price);
+        sub += unit * qty;
+        return '<div class="row"><div><strong>' + esc(it.ar) + '</strong><div style="font-size:12px;color:#f7e300">' + esc(unit) + ' دج × ' + esc(qty) + '</div></div><div style="display:flex;gap:6px"><button type="button" class="btn btn-g" style="padding:4px 10px" data-dec="' + esc(id) + '">-</button><button type="button" class="btn btn-y" style="padding:4px 10px" data-inc="' + esc(id) + '">+</button></div></div>';
       }).join('');
       document.getElementById('cart-items').innerHTML = html || '<p style="color:#a8a8a8;text-align:center">السلة فارغة.</p>';
-      document.querySelectorAll('[data-inc]').forEach((b) => b.onclick = () => { cart[b.dataset.inc]++; updateCartUI(); });
-      document.querySelectorAll('[data-dec]').forEach((b) => b.onclick = () => { cart[b.dataset.dec] = Math.max(0, cart[b.dataset.dec] - 1); updateCartUI(); });
-      const activeFee = getActiveCartDeliveryFee();
+      document.querySelectorAll('[data-inc]').forEach((b) => b.onclick = () => { if (safeKey(b.dataset.inc)) cart[b.dataset.inc] = Math.min(99, (safeQty(cart[b.dataset.inc]) || 0) + 1); updateCartUI(); });
+      document.querySelectorAll('[data-dec]').forEach((b) => b.onclick = () => { if (safeKey(b.dataset.dec)) cart[b.dataset.dec] = Math.max(0, (safeQty(cart[b.dataset.dec]) || 0) - 1); updateCartUI(); });
+      const activeFee = safePrice(getActiveCartDeliveryFee());
       document.getElementById('subtotal').textContent = sub + ' دج';
       document.getElementById('cart-delivery').textContent = (sub > 0 ? activeFee : 0) + ' دج';
       document.getElementById('grand-total').textContent = (sub > 0 ? sub + activeFee : 0) + ' دج';
@@ -797,11 +894,11 @@
     function renderAdminTab() {
       const root = document.getElementById('admin-tab-body');
       if (adminTab === 'items') {
-        root.innerHTML = '<div class="card"><strong>إضافة وجبة جديدة</strong><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><input id="a-ar" class="field" placeholder="الاسم بالعربية" /><input id="a-fr" class="field" placeholder="Nom FR" /><input id="a-pr" type="number" class="field" placeholder="السعر (دج)" /><select id="a-cat" class="field">' + CATEGORIES.map((c) => '<option value="' + esc(c.id) + '">' + esc(c.ar) + '</option>').join('') + '</select><input id="a-ing" class="field" style="grid-column:1/-1" placeholder="المكونات" /><input id="a-img" class="field" style="grid-column:1/-1" placeholder="رابط الصورة (اختياري)" /></div><button id="a-add-item" class="btn btn-y" type="button" style="margin-top:8px">إضافة وحفظ في Supabase</button></div><div style="max-height:360px;overflow-y:auto">' + ITEMS.map((it) => '<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><strong>' + esc(it.ar) + '</strong><div style="font-size:11px;color:#aaa">' + esc(it.fr) + '</div><div style="display:flex;gap:4px;margin-top:4px;flex-wrap:wrap">' + BRANCHES.map((b) => { const ok = itemAvailInBranch(it, b.id); return '<button type="button" class="btn ' + (ok ? 'btn-g' : 'btn-r') + '" style="padding:3px 7px;font-size:10px" data-tbr="' + it.id + '|' + b.id + '">' + esc(b.name) + ': ' + (ok ? 'متوفر' : 'غير متوفر') + '</button>'; }).join('') + '</div></div><div style="display:flex;gap:6px;align-items:center"><input type="number" class="field" style="width:82px;margin:0" value="' + it.price + '" data-pr="' + it.id + '" /><button type="button" class="btn btn-r" style="padding:6px 10px" data-delit="' + it.id + '">حذف</button></div></div>').join('') + '</div>';
+        root.innerHTML = '<div class="card"><strong>إضافة وجبة جديدة</strong><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><input id="a-ar" class="field" placeholder="الاسم بالعربية" /><input id="a-fr" class="field" placeholder="Nom FR" /><input id="a-pr" type="number" class="field" placeholder="السعر (دج)" /><select id="a-cat" class="field">' + CATEGORIES.map((c) => '<option value="' + esc(c.id) + '">' + esc(c.ar) + '</option>').join('') + '</select><input id="a-ing" class="field" style="grid-column:1/-1" placeholder="المكونات" /><input id="a-img" class="field" style="grid-column:1/-1" placeholder="رابط الصورة (اختياري)" /></div><button id="a-add-item" class="btn btn-y" type="button" style="margin-top:8px">إضافة وحفظ في Supabase</button></div><div style="max-height:360px;overflow-y:auto">' + ITEMS.map((it) => '<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><strong>' + esc(it.ar) + '</strong><div style="font-size:11px;color:#aaa">' + esc(it.fr) + '</div><div style="display:flex;gap:4px;margin-top:4px;flex-wrap:wrap">' + BRANCHES.map((b) => { const ok = itemAvailInBranch(it, b.id); return '<button type="button" class="btn ' + (ok ? 'btn-g' : 'btn-r') + '" style="padding:3px 7px;font-size:10px" data-tbr="' + esc(it.id + '|' + b.id) + '">' + esc(b.name) + ': ' + (ok ? 'متوفر' : 'غير متوفر') + '</button>'; }).join('') + '</div></div><div style="display:flex;gap:6px;align-items:center"><input type="number" class="field" style="width:82px;margin:0" value="' + esc(safePrice(it.price)) + '" data-pr="' + esc(it.id) + '" /><button type="button" class="btn btn-r" style="padding:6px 10px" data-delit="' + esc(it.id) + '">حذف</button></div></div>').join('') + '</div>';
         document.getElementById('a-add-item').onclick = async () => {
-          const ar = document.getElementById('a-ar').value.trim(), price = Number(document.getElementById('a-pr').value);
+          const ar = document.getElementById('a-ar').value.trim(), price = safePrice(document.getElementById('a-pr').value);
           if (!ar || !(price > 0)) return toast('أدخل الاسم والسعر');
-          const row = { id: Date.now(), cat: document.getElementById('a-cat').value, ar, fr: document.getElementById('a-fr').value.trim() || ar, price, img: document.getElementById('a-img').value.trim(), ingredients: document.getElementById('a-ing').value.trim(), available: true, branch_availability: {}, sort_order: 0 };
+          const row = { id: Date.now(), cat: document.getElementById('a-cat').value, ar, fr: document.getElementById('a-fr').value.trim() || ar, price, img: safeImg(document.getElementById('a-img').value), ingredients: document.getElementById('a-ing').value.trim(), available: true, branch_availability: {}, sort_order: 0 };
           ITEMS.unshift({ ...row, branchAvailability: {} });
           await sbUpsert('menu_items', [row]);
           toast('تمت إضافة الوجبة وحفظها سحابياً');
@@ -906,7 +1003,7 @@
         const brZones = zonesForBranch(adminDeliveryBranchId);
         root.innerHTML = '<div class="card"><strong>إدارة الولايات (' + WILAYAS.length + ')</strong><div style="display:flex;gap:8px;margin-top:8px"><input id="w-name" class="field" style="margin:0;flex:1" placeholder="إضافة ولاية جديدة (مثال: الطارف، قالمة...)" /><button id="w-add" class="btn btn-y" type="button">إضافة ولاية</button></div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">' + WILAYAS.map((w) => '<span class="badge" style="background:#1e1b09;border:1px solid rgba(247,227,0,.4);color:#fff;padding:5px 10px">' + esc(w.name) + ' (' + branchesInWilaya(w.id).length + ' فرع)</span>').join('') + '</div></div>' +
           '<div class="card"><strong>إدارة المناطق وأسعار التوصيل لكل فرع</strong><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><select id="d-wilaya" class="field">' + WILAYAS.map((w) => '<option value="' + esc(w.id) + '">الولاية: ' + esc(w.name) + '</option>').join('') + '</select><select id="d-branch" class="field">' + (wBranches.length ? wBranches.map((b) => '<option value="' + esc(b.id) + '">' + esc(b.name) + '</option>').join('') : '<option value="">لا توجد فروع</option>') + '</select></div>' +
-          (adminDeliveryBranchId ? '<div style="display:grid;grid-template-columns:2fr 1fr auto;gap:8px;margin-top:10px"><input id="z-name" class="field" style="margin:0" placeholder="اسم المنطقة الجديدة" /><input id="z-price" type="number" class="field" style="margin:0" placeholder="السعر (دج)" /><button id="z-add" class="btn btn-y" type="button">إضافة</button></div><div style="max-height:320px;overflow-y:auto;margin-top:10px">' + brZones.map((z) => '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)"><strong style="font-size:13px">' + esc(z.name) + '</strong><div style="display:flex;gap:6px;align-items:center"><input type="number" class="field" style="width:90px;margin:0" value="' + z.price + '" data-zp="' + esc(z.id) + '" /><button type="button" class="btn btn-y" style="padding:5px 10px;font-size:11px" data-zs="' + esc(z.id) + '">حفظ</button><button type="button" class="btn btn-r" style="padding:5px 10px;font-size:11px" data-zd="' + esc(z.id) + '">حذف</button></div></div>').join('') + '</div>' : '<p style="font-size:12px;color:#fca5a5;margin-top:10px">أضف فرعاً لهذه الولاية أولاً من تبويب الفروع.</p>') + '</div>';
+          (adminDeliveryBranchId ? '<div style="display:grid;grid-template-columns:2fr 1fr auto;gap:8px;margin-top:10px"><input id="z-name" class="field" style="margin:0" placeholder="اسم المنطقة الجديدة" /><input id="z-price" type="number" class="field" style="margin:0" placeholder="السعر (دج)" /><button id="z-add" class="btn btn-y" type="button">إضافة</button></div><div style="max-height:320px;overflow-y:auto;margin-top:10px">' + brZones.map((z) => '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)"><strong style="font-size:13px">' + esc(z.name) + '</strong><div style="display:flex;gap:6px;align-items:center"><input type="number" class="field" style="width:90px;margin:0" value="' + esc(safePrice(z.price)) + '" data-zp="' + esc(z.id) + '" /><button type="button" class="btn btn-y" style="padding:5px 10px;font-size:11px" data-zs="' + esc(z.id) + '">حفظ</button><button type="button" class="btn btn-r" style="padding:5px 10px;font-size:11px" data-zd="' + esc(z.id) + '">حذف</button></div></div>').join('') + '</div>' : '<p style="font-size:12px;color:#fca5a5;margin-top:10px">أضف فرعاً لهذه الولاية أولاً من تبويب الفروع.</p>') + '</div>';
         document.getElementById('d-wilaya').value = adminDeliveryWilayaId;
         if (adminDeliveryBranchId) document.getElementById('d-branch').value = adminDeliveryBranchId;
         document.getElementById('d-wilaya').onchange = (e) => { adminDeliveryWilayaId = e.target.value; renderAdminTab(); };
@@ -964,7 +1061,7 @@
         const todayRev = ORDERS.filter((o) => String(o.createdAt).slice(0, 10) === dayKey).reduce((s, o) => s + o.total, 0);
         const monthRev = ORDERS.filter((o) => String(o.createdAt).slice(0, 7) === monthKey).reduce((s, o) => s + o.total, 0);
         const allRev = ORDERS.reduce((s, o) => s + o.total, 0);
-        root.innerHTML = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px"><div class="card"><div style="font-size:11px;color:#aaa">مداخيل اليوم</div><strong style="color:#f7e300;font-size:20px">' + todayRev + ' دج</strong></div><div class="card"><div style="font-size:11px;color:#aaa">مداخيل الشهر</div><strong style="color:#f7e300;font-size:20px">' + monthRev + ' دج</strong></div><div class="card"><div style="font-size:11px;color:#aaa">إجمالي المداخيل</div><strong style="color:#fff;font-size:20px">' + allRev + ' دج</strong></div><div class="card"><div style="font-size:11px;color:#aaa">عدد الطلبات</div><strong style="color:#fff;font-size:20px">' + ORDERS.length + '</strong></div></div>' + (ORDERS.length ? ORDERS.slice(0, 20).map((o) => '<div class="card" style="display:flex;justify-content:space-between;font-size:12px"><div><strong>' + esc(o.customerName) + '</strong> · ' + esc(o.branchName) + '<div style="color:#aaa">' + (o.items || []).map((i) => i.qty + '× ' + esc(i.ar)).join('، ') + '</div></div><strong style="color:#f7e300">' + o.total + ' دج</strong></div>').join('') : '<p style="color:#aaa;font-size:13px">لا توجد طلبات مسجلة بعد.</p>');
+        root.innerHTML = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px"><div class="card"><div style="font-size:11px;color:#aaa">مداخيل اليوم</div><strong style="color:#f7e300;font-size:20px">' + esc(todayRev) + ' دج</strong></div><div class="card"><div style="font-size:11px;color:#aaa">مداخيل الشهر</div><strong style="color:#f7e300;font-size:20px">' + esc(monthRev) + ' دج</strong></div><div class="card"><div style="font-size:11px;color:#aaa">إجمالي المداخيل</div><strong style="color:#fff;font-size:20px">' + esc(allRev) + ' دج</strong></div><div class="card"><div style="font-size:11px;color:#aaa">عدد الطلبات</div><strong style="color:#fff;font-size:20px">' + esc(ORDERS.length) + '</strong></div></div>' + (ORDERS.length ? ORDERS.slice(0, 20).map((o) => '<div class="card" style="display:flex;justify-content:space-between;font-size:12px"><div><strong>' + esc(o.customerName) + '</strong> · ' + esc(o.branchName) + '<div style="color:#aaa">' + (o.items || []).map((i) => esc(safeQty(i.qty)) + '× ' + esc(i.ar)).join('، ') + '</div></div><strong style="color:#f7e300">' + esc(safePrice(o.total)) + ' دج</strong></div>').join('') : '<p style="color:#aaa;font-size:13px">لا توجد طلبات مسجلة بعد.</p>');
       }
     }
 
@@ -998,7 +1095,7 @@
       }
     }
     const areaBox = document.getElementById('area-picker-box');
-    areaBox.innerHTML = '<div style="font-size:12px;font-weight:700;color:#f7e300;margin-bottom:8px">اختر منطقتك في عنابة لتحديد الفرع الأقرب فوراً:</div><div style="display:flex;flex-wrap:wrap;gap:6px">' + ANNABA_AREAS.map((a) => '<button type="button" class="btn btn-g" style="padding:5px 10px;font-size:12px" data-area-pick="' + a.id + '">' + esc(a.name) + '</button>').join('') + '</div>';
+    areaBox.innerHTML = '<div style="font-size:12px;font-weight:700;color:#f7e300;margin-bottom:8px">اختر منطقتك في عنابة لتحديد الفرع الأقرب فوراً:</div><div style="display:flex;flex-wrap:wrap;gap:6px">' + ANNABA_AREAS.map((a) => '<button type="button" class="btn btn-g" style="padding:5px 10px;font-size:12px" data-area-pick="' + esc(a.id) + '">' + esc(a.name) + '</button>').join('') + '</div>';
     areaBox.querySelectorAll('[data-area-pick]').forEach((btn) => btn.onclick = () => {
       const area = ANNABA_AREAS.find((a) => a.id === btn.dataset.areaPick);
       if (!area) return;
@@ -1012,10 +1109,12 @@
       cartAreaSel.appendChild(o);
     });
     function setCustomerLocation(loc, label) {
-      customerLoc = loc;
+      const c = safeCoords(loc);
+      customerLoc = c;
       const st = document.getElementById('cart-loc-status');
-      if (loc) {
-        st.innerHTML = '📍 تم تثبيت الموقع: <a href="https://www.google.com/maps?q=' + loc.lat + ',' + loc.lng + '" target="_blank" rel="noopener noreferrer" style="color:#f7e300">' + loc.lat + ', ' + loc.lng + '</a>' + (label ? ' (' + esc(label) + ')' : '');
+      if (c) {
+        const mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(c.lat + ',' + c.lng);
+        st.innerHTML = '📍 تم تثبيت الموقع: <a href="' + esc(mapsUrl) + '" target="_blank" rel="noopener noreferrer" style="color:#f7e300">' + esc(c.lat + ', ' + c.lng) + '</a>' + (label ? ' (' + esc(label) + ')' : '');
       } else {
         st.textContent = '';
       }
@@ -1033,7 +1132,8 @@
       requestSafeLocation(
         (loc) => setCustomerLocation(loc, 'GPS'),
         (msg, inFrame) => {
-          document.getElementById('cart-loc-status').innerHTML = esc(msg) + (inFrame ? ' <a href="' + esc(window.location.href) + '" target="_blank" rel="noopener noreferrer" style="color:#f7e300;text-decoration:underline">فتح في نافذة مستقلة</a>' : '');
+          const selfUrl = safeUrl(window.location.href) || '/';
+          document.getElementById('cart-loc-status').innerHTML = esc(msg) + (inFrame ? ' <a href="' + esc(selfUrl) + '" target="_blank" rel="noopener noreferrer" style="color:#f7e300;text-decoration:underline">فتح في نافذة مستقلة</a>' : '');
         }
       );
     };
@@ -1046,8 +1146,9 @@
       requestSafeLocation(
         (loc) => pickNearestByCoords(loc),
         (msg, inFrame) => {
+          const selfUrl = safeUrl(window.location.href) || '/';
           notice.style.display = 'block';
-          notice.innerHTML = esc(msg) + (inFrame ? ' <a href="' + esc(window.location.href) + '" target="_blank" rel="noopener noreferrer" style="color:#0a0a0a;background:#f7e300;padding:3px 8px;border-radius:6px;margin-right:6px;text-decoration:none;display:inline-block">فتح في نافذة مستقلة</a>' : '');
+          notice.innerHTML = esc(msg) + (inFrame ? ' <a href="' + esc(selfUrl) + '" target="_blank" rel="noopener noreferrer" style="color:#0a0a0a;background:#f7e300;padding:3px 8px;border-radius:6px;margin-right:6px;text-decoration:none;display:inline-block">فتح في نافذة مستقلة</a>' : '');
           areaBox.style.display = 'block';
         }
       );
@@ -1089,12 +1190,33 @@
         window.history.replaceState(null, '', window.location.pathname + window.location.search);
       }
     }
-    function submitAdminLogin() {
+    async function submitAdminLogin() {
+      if (Date.now() < adminLockedUntil) {
+        const secs = Math.ceil((adminLockedUntil - Date.now()) / 1000);
+        return toast('محاولات كثيرة. انتظر ' + secs + ' ثانية.');
+      }
       const passEl = document.getElementById('admin-pass');
-      if (passEl.value !== 'askim.food') return toast('كلمة السر غير صحيحة');
+      const candidate = String(passEl.value || '');
+      if (!candidate) return toast('أدخل كلمة السر');
+      const res = await sbRpc('verify_admin_password', { input_password: candidate });
+      if (!res.ok) {
+        return toast('فعّل التشفير عبر تنفيذ supabase/schema.sql المحدّث في Supabase أولاً');
+      }
+      if (res.data !== true) {
+        adminFailedAttempts++;
+        if (adminFailedAttempts >= 5) {
+          adminLockedUntil = Date.now() + 30000;
+          adminFailedAttempts = 0;
+          return toast('تم قفل الدخول مؤقتاً لمدة 30 ثانية');
+        }
+        return toast('كلمة السر غير صحيحة');
+      }
+      adminFailedAttempts = 0;
+      adminAuthenticated = true;
       passEl.value = '';
       document.getElementById('admin-login').style.display = 'none';
       document.getElementById('admin-content').style.display = 'block';
+      await loadOrdersIfAdmin();
       renderAdminTab();
     }
     window.addEventListener('hashchange', checkAdminHash);
@@ -1123,48 +1245,68 @@
 
     document.getElementById('order-form').onsubmit = async (e) => {
       e.preventDefault();
-      const entries = Object.entries(cart).filter(([, q]) => q > 0);
+      const entries = Object.entries(cart).filter(([k, q]) => safeKey(k) && safeQty(q) > 0);
       const wId = document.getElementById('f-wilaya').value;
       const wObj = WILAYAS.find((w) => w.id === wId);
-      const bName = document.getElementById('f-branch').value.trim();
+      const bName = document.getElementById('f-branch').value.trim().slice(0, 80);
       const zId = document.getElementById('f-zone').value;
       const zObj = DELIVERY_ZONES.find((z) => z.id === zId);
-      const cName = document.getElementById('f-name').value.trim();
-      const cPhone = document.getElementById('f-phone').value.trim();
-      const cAddr = document.getElementById('f-addr').value.trim();
+      const cName = document.getElementById('f-name').value.trim().slice(0, 80);
+      const cPhone = document.getElementById('f-phone').value.trim().slice(0, 24);
+      const cAddr = document.getElementById('f-addr').value.trim().slice(0, 240);
       const br = BRANCHES.find((b) => b.name === bName);
       const hasZones = br && zonesForBranch(br.id).length > 0;
-      if (!entries.length || !bName || (hasZones && !zObj) || !cName || !cPhone || !cAddr) return toast('املأ كل البيانات واختر الولاية والفرع والمنطقة');
+      if (!entries.length || !bName || (hasZones && !zObj) || !cName || cPhone.replace(/\D/g, '').length < 8 || !cAddr) return toast('املأ كل البيانات الصحيحة واختر الولاية والفرع والمنطقة');
+      await loadFromSupabase();
       let sub = 0;
       const itemSnap = [];
       const lines = entries.map(([id, q]) => {
         const it = ITEMS.find((x) => x.id === Number(id));
-        sub += it.price * q;
-        itemSnap.push({ id: it.id, ar: it.ar, fr: it.fr, price: it.price, qty: q });
-        return '• ' + q + ' × ' + it.ar + ' = ' + (it.price * q) + ' دج';
-      }).join('\n');
-      const fee = zObj ? zObj.price : SETTINGS.deliveryFee;
-      const orderRow = {
-        id: 'ord_' + Date.now(),
-        created_at: new Date().toISOString(),
-        wilaya_name: wObj ? wObj.name : null,
-        zone_name: zObj ? zObj.name : null,
-        branch_id: br ? br.id : 'custom',
-        branch_name: bName,
-        customer_name: cName,
-        customer_phone: cPhone,
-        address: cAddr,
-        items: itemSnap,
-        subtotal: sub,
-        delivery_fee: fee,
-        total: sub + fee
-      };
-      ORDERS.unshift({ ...orderRow, createdAt: orderRow.created_at, wilayaName: wObj ? wObj.name : '', zoneName: zObj ? zObj.name : '', branchId: orderRow.branch_id, branchName: bName, customerName: cName, customerPhone: cPhone, deliveryFee: fee });
-      await sbUpsert('orders', [orderRow]);
-      const locText = customerLoc ? '\nالموقع على خرائط جوجل: https://www.google.com/maps?q=' + customerLoc.lat + ',' + customerLoc.lng : '';
+        const qty = safeQty(q);
+        if (!it || !qty) return '';
+        const unit = safePrice(it.price);
+        sub += unit * qty;
+        itemSnap.push({ id: it.id, ar: it.ar, fr: it.fr, price: unit, qty });
+        return '• ' + qty + ' × ' + it.ar + ' = ' + (unit * qty) + ' دج';
+      }).filter(Boolean).join('\n');
+      if (!itemSnap.length) return toast('السلة فارغة.');
+      const fee = zObj ? safePrice(zObj.price) : safePrice(SETTINGS.deliveryFee);
+      const orderId = 'ord_' + Date.now();
+      const rpcRes = await sbRpc('create_validated_order', {
+        p_id: orderId,
+        p_wilaya_name: wObj ? wObj.name : null,
+        p_zone_id: zObj ? zObj.id : null,
+        p_branch_id: br ? br.id : 'custom',
+        p_branch_name: bName,
+        p_customer_name: cName,
+        p_customer_phone: cPhone,
+        p_address: cAddr,
+        p_items: itemSnap.map((i) => ({ id: i.id, qty: i.qty }))
+      });
+      if (!rpcRes.ok) {
+        const orderRow = {
+          id: orderId,
+          created_at: new Date().toISOString(),
+          wilaya_name: wObj ? wObj.name : null,
+          zone_name: zObj ? zObj.name : null,
+          branch_id: br ? br.id : 'custom',
+          branch_name: bName,
+          customer_name: cName,
+          customer_phone: cPhone,
+          address: cAddr,
+          items: itemSnap,
+          subtotal: sub,
+          delivery_fee: fee,
+          total: sub + fee
+        };
+        await sbUpsert('orders', [orderRow]);
+      }
+      const cLoc = safeCoords(customerLoc);
+      const locText = cLoc ? '\nالموقع على خرائط جوجل: https://www.google.com/maps?q=' + cLoc.lat + ',' + cLoc.lng : '';
       const msg = '*طلب جديد - أشكيم فود*\n' + (wObj ? ('الولاية: ' + wObj.name + '\n') : '') + 'الفرع: ' + bName + '\n' + (zObj ? ('المنطقة: ' + zObj.name + '\n') : '') + '\n' + lines + '\n\nالمجموع الفرعي: ' + sub + ' دج\nتكلفة التوصيل: ' + fee + ' دج\nالمجموع الإجمالي: ' + (sub + fee) + ' دج\n\nالاسم: ' + cName + '\nالهاتف: ' + cPhone + '\nالعنوان: ' + cAddr + locText;
+      const waDigits = String(SETTINGS.whatsappNumber || '').replace(/\D/g, '');
       const a = document.createElement('a');
-      a.href = 'https://wa.me/' + SETTINGS.whatsappNumber + '?text=' + encodeURIComponent(msg);
+      a.href = 'https://wa.me/' + waDigits + '?text=' + encodeURIComponent(msg);
       a.target = '_blank'; a.rel = 'noopener noreferrer'; a.click();
       toast('تم تسجيل الطلب وإرساله عبر واتساب');
     };

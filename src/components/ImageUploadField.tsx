@@ -1,6 +1,7 @@
 import { ChangeEvent, useId, useState } from 'react';
 import { ImageOff, Plus, RefreshCw } from 'lucide-react';
 import { compressImageFileToDataUrl } from '../utils/image';
+import { sanitizeImageSrc } from '../utils/security';
 
 interface ImageUploadFieldProps {
   value: string;
@@ -48,7 +49,7 @@ export function ImageUploadField({
       <input
         id={inputId}
         type="file"
-        accept="image/*"
+        accept="image/jpeg,image/png,image/webp,image/gif"
         onChange={handleFileChange}
         className="sr-only"
       />
@@ -59,7 +60,7 @@ export function ImageUploadField({
             className={`${boxSizeClass} ${shapeClass} shrink-0 overflow-hidden border-2 border-[#f7e300]/75 bg-[#101010]`}
           >
             <img
-              src={value}
+              src={sanitizeImageSrc(value)}
               alt="معاينة الصورة المختارة"
               className="h-full w-full object-cover"
             />

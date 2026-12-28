@@ -9,6 +9,7 @@ import {
   Wilaya,
 } from '../types/menu';
 import { CLOSE_HOUR, DELIVERY_MIN_FEE, OPEN_HOUR, WHATSAPP_NUMBER } from '../data/menu';
+import { isSafeObjectKey, isValidCoordinates, sanitizeExternalUrl, sanitizePlainText } from './security';
 
 export const DEFAULT_ADMIN_PASSWORD = 'askim2026';
 
@@ -148,11 +149,11 @@ export function formatWhatsappDisplay(whatsappNumber: string): string {
 export function buildBranchGoogleMapsUrl(
   branch: Pick<BranchInfo, 'location' | 'googleMapsUrl'>
 ): string | null {
-  if (branch.location && Number.isFinite(branch.location.lat) && Number.isFinite(branch.location.lng)) {
+  if (isValidCoordinates(branch.location)) {
     return `https://www.google.com/maps?q=${branch.location.lat.toFixed(6)},${branch.location.lng.toFixed(6)}`;
   }
-  const existing = typeof branch.googleMapsUrl === 'string' ? branch.googleMapsUrl.trim() : '';
-  return existing || null;
+  const safeExisting = sanitizeExternalUrl(branch.googleMapsUrl);
+  return safeExisting || null;
 }
 
 export function getStoreWhatsappNumber(settings?: Pick<StoreSettings, 'whatsappNumber'> | null): string {
@@ -178,7 +179,7 @@ export function normalizeStoreSettings(raw: unknown): StoreSettings {
       ? obj.closeTime
       : DEFAULT_STORE_SETTINGS.closeTime;
   const mode = obj.mode === 'open' || obj.mode === 'closed' || obj.mode === 'auto' ? obj.mode : 'auto';
-  const reason = typeof obj.reason === 'string' ? obj.reason : '';
+  const reason = sanitizePlainText(obj.reason, 200);
   const whatsappNumber = sanitizeWhatsappNumber(obj.whatsappNumber);
   const parsedFee = Number(obj.deliveryFee);
   const deliveryFee =
@@ -191,9 +192,9 @@ export function normalizeStoreSettings(raw: unknown): StoreSettings {
 
   if (obj.branchOverrides && typeof obj.branchOverrides === 'object' && !Array.isArray(obj.branchOverrides)) {
     for (const [key, value] of Object.entries(obj.branchOverrides)) {
-      if (!value || typeof value !== 'object') continue;
+      if (!isSafeObjectKey(key) || !value || typeof value !== 'object') continue;
       const ovMode = value.mode === 'open' || value.mode === 'closed' || value.mode === 'auto' ? value.mode : 'auto';
-      const ovReason = typeof value.reason === 'string' ? value.reason : '';
+      const ovReason = sanitizePlainText(value.reason, 200);
       branchOverrides[key] = { mode: ovMode, reason: ovReason };
     }
   }

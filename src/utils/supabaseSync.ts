@@ -28,6 +28,15 @@ import {
   normalizeStoreSettings,
 } from './store';
 import { normalizeWilayaWhatsapp } from './delivery';
+import {
+  isSafeObjectKey,
+  sanitizeExternalUrl,
+  sanitizeImageSrc,
+  sanitizeOrderRecord,
+  sanitizePrice,
+  sanitizeQuantity,
+  timingSafeEqualStrings,
+} from './security';
 import { supabase } from './supabaseClient';
 
 export interface CategoryRow {
@@ -157,7 +166,7 @@ export function categoryRowToModel(row: CategoryRow): MenuCategory {
     id: row.id,
     ar: row.ar,
     fr: row.fr,
-    image: row.image ?? '',
+    image: sanitizeImageSrc(row.image ?? ''),
     group,
   };
 }
@@ -167,7 +176,7 @@ export function categoryModelToRow(cat: MenuCategory, sortOrder = 0): CategoryRo
     id: cat.id,
     ar: cat.ar,
     fr: cat.fr,
-    image: cat.image ?? '',
+    image: sanitizeImageSrc(cat.image ?? ''),
     group_id: cat.group,
     sort_order: sortOrder,
   };
@@ -179,8 +188,8 @@ export function menuItemRowToModel(row: MenuItemRow): MenuItem {
     cat: row.cat,
     ar: row.ar,
     fr: row.fr,
-    price: Number(row.price),
-    img: row.img ?? '',
+    price: sanitizePrice(row.price, 0),
+    img: sanitizeImageSrc(row.img ?? ''),
     available: row.available !== false,
   };
   if (row.note) item.note = row.note;
@@ -196,7 +205,7 @@ export function menuItemRowToModel(row: MenuItemRow): MenuItem {
   ) {
     const cleaned: Record<string, boolean> = {};
     for (const [k, v] of Object.entries(row.branch_availability)) {
-      if (typeof v === 'boolean') cleaned[k] = v;
+      if (isSafeObjectKey(k) && typeof v === 'boolean') cleaned[k] = v;
     }
     if (Object.keys(cleaned).length > 0) {
       item.branchAvailability = cleaned;
@@ -304,7 +313,7 @@ export function branchRowToModel(row: BranchRow): BranchInfo {
       : parseLocationFromGoogleMapsUrl(row.google_maps_url);
 
   const googleMapsUrl =
-    (typeof row.google_maps_url === 'string' && row.google_maps_url.trim()) ||
+    sanitizeExternalUrl(row.google_maps_url) ||
     buildBranchGoogleMapsUrl({ location }) ||
     undefined;
 
@@ -425,24 +434,25 @@ export function orderRowToModel(row: OrderRow): OrderRecord {
   };
   if (row.wilaya_name) order.wilayaName = row.wilaya_name;
   if (row.zone_name) order.zoneName = row.zone_name;
-  return order;
+  return sanitizeOrderRecord(order);
 }
 
 export function orderModelToRow(order: OrderRecord): OrderRow {
+  const safe = sanitizeOrderRecord(order);
   return {
-    id: order.id,
-    created_at: order.createdAt,
-    wilaya_name: order.wilayaName ?? null,
-    zone_name: order.zoneName ?? null,
-    branch_id: order.branchId,
-    branch_name: order.branchName,
-    customer_name: order.customerName,
-    customer_phone: order.customerPhone,
-    address: order.address,
-    items: order.items,
-    subtotal: order.subtotal,
-    delivery_fee: order.deliveryFee,
-    total: order.total,
+    id: safe.id,
+    created_at: safe.createdAt,
+    wilaya_name: safe.wilayaName ?? null,
+    zone_name: safe.zoneName ?? null,
+    branch_id: safe.branchId,
+    branch_name: safe.branchName,
+    customer_name: safe.customerName,
+    customer_phone: safe.customerPhone,
+    address: safe.address,
+    items: safe.items,
+    subtotal: safe.subtotal,
+    delivery_fee: safe.deliveryFee,
+    total: safe.total,
   };
 }
 
@@ -515,7 +525,10 @@ function withTimeout<T>(promise: Promise<T>, ms = 8000): Promise<T> {
   });
 }
 
-export async function fetchAllSupabaseData(): Promise<SupabaseHydrationPayload> {
+export async function fetchAllSupabaseData(options?: {
+  includeOrders?: boolean;
+}): Promise<SupabaseHydrationPayload> {
+  const includeOrders = options?.includeOrders === true;
   const empty: SupabaseHydrationPayload = {
     categories: null,
     menu: null,
@@ -550,8 +563,15 @@ export async function fetchAllSupabaseData(): Promise<SupabaseHydrationPayload> 
         supabase.from('wilayas').select('*').order('sort_order', { ascending: true }),
         supabase.from('delivery_zones').select('*').order('sort_order', { ascending: true }),
         supabase.from('branches').select('*').order('created_at', { ascending: true }),
-        supabase.from('store_settings').select('*').eq('id', 'default').maybeSingle(),
-        supabase.from('orders').select('*').order('created_at', { ascending: false }),
+        // Explicit public columns: NEVER download admin_password on storefront load
+        supabase
+          .from('store_settings')
+          .select('id,whatsapp_number,delivery_fee,open_time,close_time,mode,reason,branch_overrides')
+          .eq('id', 'default')
+          .maybeSingle(),
+        includeOrders
+          ? supabase.from('orders').select('*').order('created_at', { ascending: false })
+          : Promise.resolve({ data: null, error: null }),
         supabase.from('item_likes').select('*'),
         supabase.from('item_comments').select('*'),
       ]),
@@ -581,7 +601,7 @@ export async function fetchAllSupabaseData(): Promise<SupabaseHydrationPayload> 
         branchRows ?? undefined
       );
     }
-    if (!ordersRes.error && Array.isArray(ordersRes.data)) {
+    if (includeOrders && !ordersRes.error && Array.isArray(ordersRes.data)) {
       empty.orders = (ordersRes.data as OrderRow[]).map(orderRowToModel);
     }
     if (!likesRes.error && Array.isArray(likesRes.data)) {
@@ -595,6 +615,78 @@ export async function fetchAllSupabaseData(): Promise<SupabaseHydrationPayload> 
   }
 
   return empty;
+}
+
+/**
+ * Fetches live authoritative menu items, delivery zones, and wilayas straight from Supabase
+ * right before checkout so tampered localStorage prices can never alter order totals.
+ */
+export async function fetchAuthoritativeCatalogForCheckout(): Promise<{
+  menu: MenuItem[] | null;
+  deliveryZones: DeliveryZone[] | null;
+  wilayas: Wilaya[] | null;
+}> {
+  try {
+    const [menuRes, zoneRes, wilayaRes] = await withTimeout(
+      Promise.all([
+        supabase.from('menu_items').select('id,cat,ar,fr,price,available,branch_availability'),
+        supabase.from('delivery_zones').select('id,wilaya_id,branch_id,name,price'),
+        supabase.from('wilayas').select('id,name,min_delivery_fee,whatsapp_number,open_time,close_time'),
+      ]),
+      4500
+    );
+    return {
+      menu:
+        !menuRes.error && Array.isArray(menuRes.data) && menuRes.data.length > 0
+          ? (menuRes.data as MenuItemRow[]).map((r) => menuItemRowToModel({ ...r, img: '' }))
+          : null,
+      deliveryZones:
+        !zoneRes.error && Array.isArray(zoneRes.data) && zoneRes.data.length > 0
+          ? (zoneRes.data as DeliveryZoneRow[]).map(deliveryZoneRowToModel)
+          : null,
+      wilayas:
+        !wilayaRes.error && Array.isArray(wilayaRes.data) && wilayaRes.data.length > 0
+          ? (wilayaRes.data as WilayaRow[]).map(wilayaRowToModel)
+          : null,
+    };
+  } catch {
+    return { menu: null, deliveryZones: null, wilayas: null };
+  }
+}
+
+export async function fetchOrdersRemote(adminPassword?: string): Promise<OrderRecord[] | null> {
+  if (adminPassword) {
+    try {
+      const rpcRes = await withTimeout(
+        Promise.resolve(
+          supabase.rpc('get_admin_orders', { input_password: adminPassword })
+        ),
+        7000
+      );
+      if (!rpcRes.error && Array.isArray(rpcRes.data)) {
+        return (rpcRes.data as OrderRow[]).map(orderRowToModel);
+      }
+      if (!isRpcMissingError(rpcRes.error)) {
+        return null;
+      }
+    } catch {
+      // Fallback below only if RPC is not deployed yet
+    }
+  }
+  try {
+    const { data, error } = await withTimeout(
+      Promise.resolve(
+        supabase.from('orders').select('*').order('created_at', { ascending: false })
+      ),
+      7000
+    );
+    if (!error && Array.isArray(data)) {
+      return (data as OrderRow[]).map(orderRowToModel);
+    }
+  } catch {
+    // Ignore
+  }
+  return null;
 }
 
 /**
@@ -625,6 +717,100 @@ export function reconcileMenuWithDefaults(
   const defaultIds = new Set(defaultMenu.map((m) => m.id));
   const extraCustom = remoteMenu.filter((item) => !defaultIds.has(item.id));
   return [...extraCustom, ...merged];
+}
+
+function isRpcMissingError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  return (
+    error.code === 'PGRST202' ||
+    error.code === '42883' ||
+    /could not find the function|does not exist/i.test(error.message || '')
+  );
+}
+
+/**
+ * Verifies the admin password via server-side Supabase RPC (`verify_admin_password`)
+ * so the stored hash/password is NEVER sent back to the browser. Falls back cleanly
+ * with constant-time comparison only if the owner has not yet applied the hardened SQL.
+ */
+export async function verifyAdminPasswordRemote(
+  candidatePassword: string,
+  fallback = DEFAULT_ADMIN_PASSWORD
+): Promise<{ ok: boolean; mode: 'rpc' | 'legacy' }> {
+  const input = candidatePassword;
+  if (!input) return { ok: false, mode: 'rpc' };
+
+  try {
+    const rpcRes = await withTimeout(
+      Promise.resolve(
+        supabase.rpc('verify_admin_password', { input_password: input })
+      ),
+      6000
+    );
+    if (!rpcRes.error && typeof rpcRes.data === 'boolean') {
+      return { ok: rpcRes.data, mode: 'rpc' };
+    }
+    if (!isRpcMissingError(rpcRes.error)) {
+      return { ok: false, mode: 'rpc' };
+    }
+  } catch {
+    // Network error — fall through safely to legacy check below
+  }
+
+  const currentPass = await fetchAdminPasswordRemote(fallback);
+  return {
+    ok: timingSafeEqualStrings(input, currentPass),
+    mode: 'legacy',
+  };
+}
+
+export async function changeAdminPasswordSecureRemote(
+  oldPassword: string,
+  newPassword: string,
+  fallback = DEFAULT_ADMIN_PASSWORD
+): Promise<{ ok: boolean; error?: string; mode: 'rpc' | 'legacy' }> {
+  const oldVal = oldPassword.trim();
+  const newVal = newPassword.trim();
+  if (!oldVal || !newVal) {
+    return { ok: false, error: 'يرجى إدخال كلمة السر القديمة والجديدة', mode: 'rpc' };
+  }
+  if (newVal.length < 6) {
+    return { ok: false, error: 'كلمة السر الجديدة يجب أن تتكون من 6 أحرف على الأقل', mode: 'rpc' };
+  }
+
+  try {
+    const rpcRes = await withTimeout(
+      Promise.resolve(
+        supabase.rpc('change_admin_password', {
+          old_password: oldVal,
+          new_password: newVal,
+        })
+      ),
+      6000
+    );
+    if (!rpcRes.error) {
+      if (rpcRes.data === true) {
+        return { ok: true, mode: 'rpc' };
+      }
+      return { ok: false, error: 'كلمة السر القديمة غير صحيحة', mode: 'rpc' };
+    }
+    if (!isRpcMissingError(rpcRes.error)) {
+      return {
+        ok: false,
+        error: rpcRes.error.message || 'تعذر تغيير كلمة السر في Supabase',
+        mode: 'rpc',
+      };
+    }
+  } catch {
+    // Fall through to legacy update only when RPC isn't deployed yet
+  }
+
+  const currentRemotePass = await fetchAdminPasswordRemote(fallback);
+  if (!timingSafeEqualStrings(oldVal, currentRemotePass)) {
+    return { ok: false, error: 'كلمة السر القديمة غير صحيحة', mode: 'legacy' };
+  }
+  const legacyResult = await updateAdminPasswordRemote(newVal);
+  return { ...legacyResult, mode: 'legacy' };
 }
 
 export async function fetchAdminPasswordRemote(fallback = DEFAULT_ADMIN_PASSWORD): Promise<string> {
@@ -835,6 +1021,51 @@ export async function upsertStoreSettingsRemote(
   }
 }
 
+/**
+ * Submits an order using PostgreSQL server-side price verification (`create_validated_order` RPC)
+ * so unit prices, delivery fee, and grand total are recomputed on the database server and
+ * cannot be tampered with by editing browser storage or intercepting HTTP requests.
+ */
+export async function submitOrderSecureRemote(
+  order: OrderRecord,
+  zoneId?: string | null
+): Promise<{ ok: boolean; order: OrderRecord; serverValidated: boolean }> {
+  const safeOrder = sanitizeOrderRecord(order);
+  try {
+    const rpcRes = await withTimeout(
+      Promise.resolve(
+        supabase.rpc('create_validated_order', {
+          p_id: safeOrder.id,
+          p_wilaya_name: safeOrder.wilayaName ?? null,
+          p_zone_id: zoneId ?? null,
+          p_branch_id: safeOrder.branchId,
+          p_branch_name: safeOrder.branchName,
+          p_customer_name: safeOrder.customerName,
+          p_customer_phone: safeOrder.customerPhone,
+          p_address: safeOrder.address,
+          p_items: safeOrder.items.map((it) => ({
+            id: it.id,
+            qty: sanitizeQuantity(it.qty),
+          })),
+        })
+      ),
+      6500
+    );
+    if (!rpcRes.error && rpcRes.data && typeof rpcRes.data === 'object') {
+      const serverRow = rpcRes.data as OrderRow;
+      return { ok: true, order: orderRowToModel(serverRow), serverValidated: true };
+    }
+    if (!isRpcMissingError(rpcRes.error)) {
+      return { ok: false, order: safeOrder, serverValidated: true };
+    }
+  } catch {
+    // Fallback below only if RPC is not deployed yet
+  }
+
+  const ok = await insertOrderRemote(safeOrder);
+  return { ok, order: safeOrder, serverValidated: false };
+}
+
 export async function insertOrderRemote(order: OrderRecord): Promise<boolean> {
   try {
     const row = orderModelToRow(order);
@@ -854,7 +1085,25 @@ export async function insertOrderRemote(order: OrderRecord): Promise<boolean> {
   }
 }
 
-export async function clearOrdersRemote(): Promise<boolean> {
+export async function clearOrdersRemote(adminPassword?: string): Promise<boolean> {
+  if (adminPassword) {
+    try {
+      const rpcRes = await withTimeout(
+        Promise.resolve(
+          supabase.rpc('clear_admin_orders', { input_password: adminPassword })
+        ),
+        7000
+      );
+      if (!rpcRes.error) {
+        return rpcRes.data === true;
+      }
+      if (!isRpcMissingError(rpcRes.error)) {
+        return false;
+      }
+    } catch {
+      // Fallback below only if RPC is not deployed yet
+    }
+  }
   try {
     const { error } = await supabase.from('orders').delete().neq('id', '');
     return !error;

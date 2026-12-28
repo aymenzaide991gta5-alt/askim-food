@@ -152,8 +152,8 @@ export async function requestCurrentPosition(
   try {
     const location = await getPositionPromise(geo, {
       enableHighAccuracy: preferHigh,
-      timeout: preferHigh ? 7000 : 10000,
-      maximumAge: 120000,
+      timeout: preferHigh ? 9000 : 12000,
+      maximumAge: preferHigh ? 15000 : 60000,
     });
     return { ok: true, location };
   } catch (firstErr) {

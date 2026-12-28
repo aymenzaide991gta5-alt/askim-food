@@ -1,14 +1,26 @@
+const ALLOWED_IMAGE_TYPES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+]);
+const MAX_UPLOAD_BYTES = 8 * 1024 * 1024; // 8MB
+
 /**
- * Compresses a user-selected image file into a lightweight JPEG data URL
- * so multiple seller-uploaded dish/category photos fit safely in localStorage.
+ * Compresses a user-selected raster image file into a lightweight JPEG data URL.
+ * Explicitly blocks SVG uploads (potential embedded script / XSS) and oversized files.
  */
 export async function compressImageFileToDataUrl(
   file: File,
   maxDimension = 640,
   quality = 0.78
 ): Promise<string> {
-  if (!file.type.startsWith('image/')) {
-    throw new Error('يرجى اختيار ملف صورة صالح (JPG, PNG, WEBP).');
+  if (!ALLOWED_IMAGE_TYPES.has(file.type.toLowerCase())) {
+    throw new Error('يرجى اختيار صورة صالحة بصيغة JPG أو PNG أو WEBP أو GIF فقط (ملفات SVG غير مسموحة لأسباب أمنية).');
+  }
+  if (file.size > MAX_UPLOAD_BYTES) {
+    throw new Error('حجم الصورة كبير جداً (الحد الأقصى 8 ميغابايت).');
   }
 
   const rawDataUrl = await new Promise<string>((resolve, reject) => {
@@ -41,7 +53,9 @@ export async function compressImageFileToDataUrl(
   canvas.width = Math.max(1, width);
   canvas.height = Math.max(1, height);
   const ctx = canvas.getContext('2d');
-  if (!ctx) return rawDataUrl;
+  if (!ctx) {
+    throw new Error('تعذرت معالجة الصورة في المتصفح.');
+  }
 
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
   return canvas.toDataURL('image/jpeg', quality);

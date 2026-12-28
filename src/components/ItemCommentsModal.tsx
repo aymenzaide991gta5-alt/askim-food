@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { ItemComment, MenuItem } from '../types/menu';
 import { formatRelativeArabicDate } from '../utils/analytics';
+import { MAX_AUTHOR_NAME_LENGTH, MAX_COMMENT_LENGTH } from '../utils/security';
 import { AskimHeartIcon } from './AskimHeartIcon';
 
 interface ItemCommentsModalProps {
@@ -59,6 +60,7 @@ export function ItemCommentsModal({
   const [replyAuthor, setReplyAuthor] = useState('');
   const [replyText, setReplyText] = useState('');
   const [replyAsOwner, setReplyAsOwner] = useState(isOwnerMode);
+  const [lastSubmitAt, setLastSubmitAt] = useState(0);
 
   useEffect(() => {
     setReplyAsOwner(isOwnerMode);
@@ -82,6 +84,9 @@ export function ItemCommentsModal({
   function handleSubmitComment(e: FormEvent) {
     e.preventDefault();
     if (!item || !commentText.trim()) return;
+    const now = Date.now();
+    if (now - lastSubmitAt < 1500) return;
+    setLastSubmitAt(now);
     onAddComment(item.id, authorName, commentText);
     setCommentText('');
   }
@@ -89,6 +94,9 @@ export function ItemCommentsModal({
   function handleSubmitReply(e: FormEvent, commentId: string) {
     e.preventDefault();
     if (!item || !replyText.trim()) return;
+    const now = Date.now();
+    if (now - lastSubmitAt < 1500) return;
+    setLastSubmitAt(now);
     const asOwner = isOwnerMode && replyAsOwner;
     onAddReply(item.id, commentId, asOwner ? 'أشكيم فود' : replyAuthor, replyText, asOwner);
     setReplyText('');
@@ -171,6 +179,7 @@ export function ItemCommentsModal({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <input
               type="text"
+              maxLength={MAX_AUTHOR_NAME_LENGTH}
               value={authorName}
               onChange={(e) => setAuthorName(e.target.value)}
               placeholder="اسمك (اختياري)"
@@ -180,6 +189,7 @@ export function ItemCommentsModal({
             <div className="sm:col-span-2 flex gap-2">
               <input
                 type="text"
+                maxLength={MAX_COMMENT_LENGTH}
                 value={commentText}
                 onChange={(e) => setCommentText(e.target.value)}
                 placeholder="اكتب رأيك أو سؤالك عن هذه الوجبة..."
@@ -434,6 +444,7 @@ export function ItemCommentsModal({
                         {(!isOwnerMode || !replyAsOwner) && (
                           <input
                             type="text"
+                            maxLength={MAX_AUTHOR_NAME_LENGTH}
                             value={replyAuthor}
                             onChange={(e) => setReplyAuthor(e.target.value)}
                             placeholder="اسمك (اختياري)"
@@ -448,6 +459,7 @@ export function ItemCommentsModal({
                         >
                           <input
                             type="text"
+                            maxLength={MAX_COMMENT_LENGTH}
                             value={replyText}
                             onChange={(e) => setReplyText(e.target.value)}
                             placeholder={

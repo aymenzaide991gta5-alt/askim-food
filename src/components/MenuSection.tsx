@@ -44,6 +44,7 @@ import {
   sortBranchesByDistance,
 } from '../utils/store';
 import { ANNABA_AREAS, requestCurrentPosition } from '../utils/geolocation';
+import { sanitizeExternalUrl, sanitizeImageSrc, sanitizeTelHref } from '../utils/security';
 
 interface MenuSectionProps {
   menu: MenuItem[];
@@ -331,7 +332,7 @@ export function MenuSection({
                 <span>{geoError}</span>
                 {geoBlockedInFrame && typeof window !== 'undefined' && (
                   <a
-                    href={window.location.href}
+                    href={sanitizeExternalUrl(window.location.href) || '/'}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 rounded-lg bg-[#f7e300] px-3 py-1.5 text-xs font-black text-[#0a0a0a] hover:bg-[#ffed29]"
@@ -473,7 +474,7 @@ export function MenuSection({
                             <a
                               key={phone}
                               dir="ltr"
-                              href={`tel:${phone}`}
+                              href={sanitizeTelHref(phone) || undefined}
                               className="inline-flex items-center gap-1.5 font-latin text-xs sm:text-sm font-bold text-[#f7e300] hover:underline tabular-nums"
                             >
                               <Phone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -805,18 +806,18 @@ export function MenuSection({
                         type="button"
                         onClick={() =>
                           setLightbox({
-                            src: category.image,
+                            src: sanitizeImageSrc(category.image),
                             ar: category.ar,
                             fr: category.fr,
-                            isPlaceholder: !category.image,
+                            isPlaceholder: !sanitizeImageSrc(category.image),
                           })
                         }
                         aria-label={`تكبير صورة ${category.ar}`}
                         className="group relative h-20 w-20 sm:h-24 sm:w-24 rounded-full overflow-hidden border-[3px] border-[#f7e300] shadow-xl bg-[#141414] shrink-0 cursor-zoom-in focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2 flex items-center justify-center"
                       >
-                        {category.image ? (
+                        {sanitizeImageSrc(category.image) ? (
                           <img
-                            src={category.image}
+                            src={sanitizeImageSrc(category.image)}
                             alt={category.ar}
                             loading="lazy"
                             referrerPolicy="no-referrer"
@@ -860,18 +861,18 @@ export function MenuSection({
                           type="button"
                           onClick={() =>
                             setLightbox({
-                              src: category.image,
+                              src: sanitizeImageSrc(category.image),
                               ar: category.ar,
                               fr: category.fr,
-                              isPlaceholder: !category.image,
+                              isPlaceholder: !sanitizeImageSrc(category.image),
                             })
                           }
                           aria-label={`عرض صورة ${category.ar} بحجم كبير`}
                           className="group relative h-64 w-64 overflow-hidden rounded-full border-[3px] border-[#f7e300]/85 shadow-2xl bg-[#0a0a0a] cursor-zoom-in focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-4 flex items-center justify-center"
                         >
-                          {category.image ? (
+                          {sanitizeImageSrc(category.image) ? (
                             <img
-                              src={category.image}
+                              src={sanitizeImageSrc(category.image)}
                               alt={`${category.ar} - ${category.fr}`}
                               loading="lazy"
                               referrerPolicy="no-referrer"
@@ -954,17 +955,17 @@ export function MenuSection({
                             </span>
 
                             <div className={`flex items-center justify-between gap-3 pl-9 ${!available ? 'opacity-80' : ''}`}>
-                              {item.img ? (
+                              {sanitizeImageSrc(item.img) ? (
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    setLightbox({ src: item.img, ar: item.ar, fr: item.fr })
+                                    setLightbox({ src: sanitizeImageSrc(item.img), ar: item.ar, fr: item.fr })
                                   }
                                   aria-label={`تكبير صورة ${item.ar}`}
                                   className="group relative h-14 w-14 sm:h-16 sm:w-16 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[#1d1d1d] cursor-zoom-in focus-visible:outline-2 focus-visible:outline-[#f7e300]"
                                 >
                                   <img
-                                    src={item.img}
+                                    src={sanitizeImageSrc(item.img)}
                                     alt={item.ar}
                                     loading="lazy"
                                     referrerPolicy="no-referrer"
@@ -1222,7 +1223,7 @@ export function MenuSection({
               </div>
             ) : (
               <img
-                src={lightbox.src}
+                src={sanitizeImageSrc(lightbox.src)}
                 alt={lightbox.ar}
                 referrerPolicy="no-referrer"
                 className="max-h-[76vh] w-auto max-w-full rounded-2xl border-2 border-[#f7e300]/80 object-contain shadow-2xl bg-[#141414]"

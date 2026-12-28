@@ -68,11 +68,12 @@ import {
   deleteMenuItemRemote,
   deleteWilayaRemote,
   fetchAllSupabaseData,
-  insertOrderRemote,
+  fetchOrdersRemote,
   mergeRemoteCommentsWithLocal,
   mergeRemoteLikesWithLocal,
   reconcileMenuWithDefaults,
   seedDefaultsToSupabase,
+  submitOrderSecureRemote,
   subscribeToSupabaseChanges,
   upsertBranchRemote,
   upsertCategoryRemote,
@@ -84,6 +85,14 @@ import {
   upsertStoreSettingsRemote,
   upsertWilayaRemote,
 } from './utils/supabaseSync';
+import {
+  MAX_QTY_PER_ITEM,
+  sanitizeCartMap,
+  sanitizeMenuList,
+  sanitizeOrderRecord,
+  sanitizeRandomBatches,
+  stripSensitiveSettings,
+} from './utils/security';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
 import { MenuSection } from './components/MenuSection';
@@ -120,7 +129,7 @@ const STORE_SETTINGS_STORAGE_KEY = 'askimStoreSettings_v1';
 
 export default function App() {
   const [menu, setMenu] = useState<MenuItem[]>(() =>
-    safeLoadStorage<MenuItem[]>(MENU_STORAGE_KEY, DEFAULT_MENU)
+    sanitizeMenuList(safeLoadStorage<MenuItem[]>(MENU_STORAGE_KEY, DEFAULT_MENU), DEFAULT_MENU)
   );
   const [categories, setCategories] = useState<MenuCategory[]>(() =>
     safeLoadStorage<MenuCategory[]>(CATEGORIES_STORAGE_KEY, MENU_CATEGORIES)
@@ -141,14 +150,13 @@ export default function App() {
     normalizeBranchesWithWilaya(safeLoadStorage<BranchInfo[]>(BRANCHES_STORAGE_KEY, BRANCHES))
   );
   const [cart, setCart] = useState<CartMap>(() =>
-    safeLoadStorage<CartMap>(CART_STORAGE_KEY, {})
+    sanitizeCartMap(safeLoadStorage<CartMap>(CART_STORAGE_KEY, {}))
   );
   const [randomBatches, setRandomBatches] = useState<RandomCartBatch[]>(() =>
-    safeLoadStorage<RandomCartBatch[]>(RANDOM_BATCHES_STORAGE_KEY, [])
+    sanitizeRandomBatches(safeLoadStorage<RandomCartBatch[]>(RANDOM_BATCHES_STORAGE_KEY, []))
   );
-  const [orders, setOrders] = useState<OrderRecord[]>(() =>
-    safeLoadStorage<OrderRecord[]>(ORDERS_STORAGE_KEY, [])
-  );
+  // Customer orders contain PII (names, phones, addresses) — keep strictly in memory for authenticated admin only
+  const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [likes, setLikes] = useState<LikesMap>(() =>
     safeLoadStorage<LikesMap>(LIKES_STORAGE_KEY, {})
   );
@@ -157,7 +165,9 @@ export default function App() {
   );
   const [storeSettings, setStoreSettings] = useState<StoreSettings>(() =>
     normalizeStoreSettings(
-      safeLoadStorage<StoreSettings>(STORE_SETTINGS_STORAGE_KEY, DEFAULT_STORE_SETTINGS)
+      stripSensitiveSettings(
+        safeLoadStorage<StoreSettings>(STORE_SETTINGS_STORAGE_KEY, DEFAULT_STORE_SETTINGS)
+      )
     )
   );
   const [selectedGroup, setSelectedGroup] = useState<CategoryGroupId>('all');
@@ -171,6 +181,7 @@ export default function App() {
   const mascotSeqRef = useRef(0);
   const [adminOpen, setAdminOpen] = useState(false);
   const [adminAuthenticated, setAdminAuthenticated] = useState(false);
+  const adminSessionPasswordRef = useRef('');
   const [activeCommentItemId, setActiveCommentItemId] = useState<number | null>(null);
   const [viewingBranch, setViewingBranch] = useState<BranchInfo | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -199,7 +210,7 @@ export default function App() {
   useEffect(() => {
     let active = true;
     const syncFromCloud = async () => {
-      const payload = await fetchAllSupabaseData();
+      const payload = await fetchAllSupabaseData({ includeOrders: adminAuthenticated });
       if (!active) return;
       if (payload.categories) setCategories(payload.categories);
       if (payload.menu) {
@@ -211,8 +222,10 @@ export default function App() {
         setDeliveryZones(normalizeDeliveryZonesList(payload.deliveryZones, DEFAULT_DELIVERY_ZONES));
       }
       if (payload.branches) setBranches(normalizeBranchesWithWilaya(payload.branches));
-      if (payload.storeSettings) setStoreSettings(payload.storeSettings);
-      if (payload.orders) setOrders(payload.orders);
+      if (payload.storeSettings) {
+        setStoreSettings(normalizeStoreSettings(stripSensitiveSettings(payload.storeSettings)));
+      }
+      if (adminAuthenticated && payload.orders) setOrders(payload.orders);
       if (payload.likeRows) {
         setLikes((prev) => mergeRemoteLikesWithLocal(prev, payload.likeRows!));
       }
@@ -230,6 +243,26 @@ export default function App() {
       active = false;
       unsubscribe();
     };
+  }, [adminAuthenticated]);
+
+  useEffect(() => {
+    if (!adminAuthenticated) return;
+    let active = true;
+    void fetchOrdersRemote(adminSessionPasswordRef.current).then((remoteOrders) => {
+      if (active && remoteOrders) setOrders(remoteOrders);
+    });
+    return () => {
+      active = false;
+    };
+  }, [adminAuthenticated]);
+
+  // Scrub any legacy customer orders cache from visitor browsers
+  useEffect(() => {
+    try {
+      localStorage.removeItem(ORDERS_STORAGE_KEY);
+    } catch {
+      // Ignore storage access errors
+    }
   }, []);
 
   const activeWilaya = useMemo(
@@ -324,10 +357,6 @@ export default function App() {
   }, [branches]);
 
   useEffect(() => {
-    safeSaveStorage(ORDERS_STORAGE_KEY, orders);
-  }, [orders]);
-
-  useEffect(() => {
     safeSaveStorage(LIKES_STORAGE_KEY, likes);
   }, [likes]);
 
@@ -336,7 +365,7 @@ export default function App() {
   }, [comments]);
 
   useEffect(() => {
-    safeSaveStorage(STORE_SETTINGS_STORAGE_KEY, storeSettings);
+    safeSaveStorage(STORE_SETTINGS_STORAGE_KEY, stripSensitiveSettings(storeSettings));
   }, [storeSettings]);
 
   function notify(message: string) {
@@ -402,7 +431,7 @@ export default function App() {
   }
 
   function handleUpdateStoreSettings(next: StoreSettings) {
-    const normalized = normalizeStoreSettings(next);
+    const normalized = normalizeStoreSettings(stripSensitiveSettings(next));
     setStoreSettings(normalized);
     void upsertStoreSettingsRemote(normalized, branches).then((ok) => {
       if (ok) {
@@ -413,11 +442,9 @@ export default function App() {
     });
   }
 
-  function handleAdminPasswordChange(newPassword: string) {
-    setStoreSettings((prev) => ({
-      ...prev,
-      adminPassword: newPassword,
-    }));
+  function handleAdminPasswordChange(_newPassword: string) {
+    // Password is never stored in client React state or localStorage
+    setStoreSettings((prev) => normalizeStoreSettings(stripSensitiveSettings(prev)));
   }
 
   function handleOpenCart() {
@@ -483,7 +510,7 @@ export default function App() {
 
   function handleUpdateQty(id: number, delta: number) {
     setCart((prev) => {
-      const nextQty = (prev[id] ?? 0) + delta;
+      const nextQty = Math.min(MAX_QTY_PER_ITEM, (prev[id] ?? 0) + delta);
       if (nextQty < 1) {
         const copy = { ...prev };
         delete copy[id];
@@ -766,14 +793,22 @@ export default function App() {
     setSelectedCategories((prev) => toggleCategorySelection(prev, catId));
   }
 
-  function handleOrderSubmitted(order: OrderRecord) {
-    setOrders((prev) => [order, ...prev]);
-    void insertOrderRemote(order);
+  function handleOrderSubmitted(order: OrderRecord, zoneId?: string | null) {
+    const safeOrder = sanitizeOrderRecord(order);
+    if (adminAuthenticated) {
+      setOrders((prev) => [safeOrder, ...prev]);
+    }
+    void submitOrderSecureRemote(safeOrder, zoneId).then((res) => {
+      if (res.ok && adminAuthenticated) {
+        setOrders((prev) => prev.map((o) => (o.id === safeOrder.id ? res.order : o)));
+      }
+    });
   }
 
   function handleClearOrders() {
+    if (!adminAuthenticated) return;
     setOrders([]);
-    void clearOrdersRemote();
+    void clearOrdersRemote(adminSessionPasswordRef.current);
     notify('تم تصفير سجل الطلبات');
   }
 
@@ -804,6 +839,7 @@ export default function App() {
   }
 
   function handleToggleCommentOwnerHeart(itemId: number, commentId: string) {
+    if (!adminAuthenticated) return;
     setComments((prev) => {
       const next = toggleCommentOwnerHeart(prev, itemId, commentId);
       void upsertItemCommentsRemote(itemId, next[itemId] ?? []);
@@ -818,12 +854,13 @@ export default function App() {
     text: string,
     asOwner: boolean
   ) {
+    const verifiedAsOwner = Boolean(adminAuthenticated && asOwner);
     setComments((prev) => {
-      const next = addCommentReply(prev, itemId, commentId, authorName, text, asOwner);
+      const next = addCommentReply(prev, itemId, commentId, authorName, text, verifiedAsOwner);
       void upsertItemCommentsRemote(itemId, next[itemId] ?? []);
       return next;
     });
-    notify(asOwner ? 'تم نشر رد المطعم' : 'تم نشر ردك');
+    notify(verifiedAsOwner ? 'تم نشر رد المطعم' : 'تم نشر ردك');
   }
 
   function handleToggleReplyHeart(itemId: number, commentId: string, replyId: string) {
@@ -835,6 +872,7 @@ export default function App() {
   }
 
   function handleToggleReplyOwnerHeart(itemId: number, commentId: string, replyId: string) {
+    if (!adminAuthenticated) return;
     setComments((prev) => {
       const next = toggleReplyOwnerHeart(prev, itemId, commentId, replyId);
       void upsertItemCommentsRemote(itemId, next[itemId] ?? []);
@@ -843,6 +881,7 @@ export default function App() {
   }
 
   function handleDeleteComment(itemId: number, commentId: string) {
+    if (!adminAuthenticated) return;
     setComments((prev) => {
       const next = deleteItemComment(prev, itemId, commentId);
       void upsertItemCommentsRemote(itemId, next[itemId] ?? []);
@@ -852,6 +891,7 @@ export default function App() {
   }
 
   function handleDeleteReply(itemId: number, commentId: string, replyId: string) {
+    if (!adminAuthenticated) return;
     setComments((prev) => {
       const next = deleteCommentReply(prev, itemId, commentId, replyId);
       void upsertItemCommentsRemote(itemId, next[itemId] ?? []);
@@ -985,7 +1025,10 @@ export default function App() {
         comments={comments}
         storeSettings={storeSettings}
         onClose={handleCloseAdmin}
-        onAuthenticatedChange={setAdminAuthenticated}
+        onAuthenticatedChange={(auth, verifiedPassword) => {
+          adminSessionPasswordRef.current = auth ? (verifiedPassword ?? '') : '';
+          setAdminAuthenticated(auth);
+        }}
         onAddItem={handleAddAdminItem}
         onUpdateItem={handleUpdateItem}
         onDeleteItem={handleDeleteItem}

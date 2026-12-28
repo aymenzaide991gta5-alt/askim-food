@@ -23,6 +23,7 @@ import { getCommentCountForItem } from '../utils/analytics';
 import { formatPrice } from '../utils/cart';
 import { RandomComboResult, pickRandomCombo } from '../utils/randomPicker';
 import { getClosedReasonText, getMealIngredients } from '../utils/store';
+import { sanitizeImageSrc } from '../utils/security';
 
 interface RandomPickerModalProps {
   open: boolean;
@@ -230,22 +231,22 @@ export function RandomPickerModal({
             onClick={(e) => {
               e.stopPropagation();
               setLightbox({
-                src: thumbSrc,
+                src: sanitizeImageSrc(thumbSrc),
                 ar: item.ar,
                 fr: item.fr,
-                isDrink: isDrink && !thumbSrc,
-                isPlaceholder: !thumbSrc && !isDrink,
+                isDrink: isDrink && !sanitizeImageSrc(thumbSrc),
+                isPlaceholder: !sanitizeImageSrc(thumbSrc) && !isDrink,
               });
             }}
             className={`group relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border cursor-zoom-in focus-visible:outline-2 focus-visible:outline-[#f7e300] ${
-              isDrink && !thumbSrc
+              isDrink && !sanitizeImageSrc(thumbSrc)
                 ? 'border-sky-400/35 bg-sky-950/40 text-sky-300'
                 : 'border-white/15 bg-[#101010]'
             }`}
           >
-            {thumbSrc ? (
+            {sanitizeImageSrc(thumbSrc) ? (
               <img
-                src={thumbSrc}
+                src={sanitizeImageSrc(thumbSrc)}
                 alt={item.ar}
                 referrerPolicy="no-referrer"
                 className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-110"
@@ -543,9 +544,9 @@ export function RandomPickerModal({
             onClick={(e) => e.stopPropagation()}
             className="filter-panel-enter flex max-h-[90vh] max-w-2xl w-full flex-col items-center gap-4"
           >
-            {lightbox.src ? (
+            {sanitizeImageSrc(lightbox.src) ? (
               <img
-                src={lightbox.src}
+                src={sanitizeImageSrc(lightbox.src)}
                 alt={lightbox.ar}
                 referrerPolicy="no-referrer"
                 className="max-h-[76vh] w-auto max-w-full rounded-2xl border-2 border-[#f7e300]/80 object-contain shadow-2xl bg-[#141414]"

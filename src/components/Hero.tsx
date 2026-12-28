@@ -7,6 +7,7 @@ import {
 import { BranchInfo, EvaluatedBranchStatus, EvaluatedStoreStatus, MenuItem } from '../types/menu';
 import { getBranchPhones } from '../utils/analytics';
 import { formatWhatsappDisplay, getClosedReasonText, isItemAvailableInBranch } from '../utils/store';
+import { sanitizeDigitsOnly, sanitizeImageSrc, sanitizeTelHref } from '../utils/security';
 
 interface HeroProps {
   storeStatus: EvaluatedStoreStatus;
@@ -103,7 +104,7 @@ export function Hero({
           {safeOffers.map((offer, idx) => (
             <img
               key={offer.id}
-              src={offer.img}
+              src={sanitizeImageSrc(offer.img)}
               alt={offer.ar}
               referrerPolicy="no-referrer"
               className={`absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-700 ${
@@ -242,7 +243,7 @@ export function Hero({
                   {safeOffers.map((offer, idx) => (
                     <img
                       key={offer.id}
-                      src={offer.img}
+                      src={sanitizeImageSrc(offer.img)}
                       alt={offer.ar}
                       referrerPolicy="no-referrer"
                       className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${
@@ -317,7 +318,7 @@ export function Hero({
                 target="_blank"
                 rel="noopener noreferrer"
                 data-testid="hero-whatsapp-link"
-                href={`https://wa.me/${whatsappNumber}`}
+                href={`https://wa.me/${sanitizeDigitsOnly(whatsappNumber, WHATSAPP_NUMBER)}`}
                 className="font-latin text-base font-bold text-[#f7e300] hover:underline tabular-nums mt-0.5 inline-block"
               >
                 {formatWhatsappDisplay(whatsappNumber)}
@@ -376,7 +377,7 @@ export function Hero({
                         <a
                           key={phone}
                           dir="ltr"
-                          href={`tel:${phone}`}
+                          href={sanitizeTelHref(phone) || undefined}
                           className="inline-flex items-center gap-1 font-latin text-xs sm:text-sm font-bold text-[#f7e300] hover:underline tabular-nums"
                         >
                           <Phone className="h-3 w-3 shrink-0" aria-hidden="true" />

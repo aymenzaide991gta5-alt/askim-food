@@ -32,7 +32,8 @@ import {
   isItemAvailable,
   isItemAvailableInBranch,
 } from '../utils/store';
-import { fetchAdminPasswordRemote, updateAdminPasswordRemote } from '../utils/supabaseSync';
+import { changeAdminPasswordSecureRemote, verifyAdminPasswordRemote } from '../utils/supabaseSync';
+import { sanitizeImageSrc, sanitizePrice } from '../utils/security';
 import { AdminDeliveryTab } from './AdminDeliveryTab';
 import { AdminHoursTab } from './AdminHoursTab';
 import { AdminInfoTab } from './AdminInfoTab';
@@ -55,7 +56,7 @@ interface AdminModalProps {
   comments: CommentsMap;
   storeSettings: StoreSettings;
   onClose: () => void;
-  onAuthenticatedChange?: (auth: boolean) => void;
+  onAuthenticatedChange?: (auth: boolean, verifiedPassword?: string) => void;
   onAddItem: (item: Omit<MenuItem, 'id'>) => void;
   onUpdateItem: (id: number, patch: Partial<Omit<MenuItem, 'id'>>) => void;
   onDeleteItem: (id: number) => void;
@@ -133,6 +134,9 @@ export function AdminModal({
   const [showOldPassword, setShowOldPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [failedAttempts, setFailedAttempts] = useState(0);
+  const [lockoutUntil, setLockoutUntil] = useState(0);
+  const [authMode, setAuthMode] = useState<'rpc' | 'legacy' | null>(null);
   const [activeTab, setActiveTab] = useState<AdminTab>('items');
 
   // --- Items tab state ---
@@ -208,23 +212,38 @@ export function AdminModal({
 
   async function handleLogin(e: FormEvent) {
     e.preventDefault();
+    const now = Date.now();
+    if (lockoutUntil > now) {
+      const waitSec = Math.ceil((lockoutUntil - now) / 1000);
+      setLoginError(`تم إيقاف المحاولات مؤقتاً — انتظر ${waitSec} ثانية`);
+      return;
+    }
     setLoginError(null);
     setLoginSuccess(null);
     setCheckingLogin(true);
     try {
-      const currentPass = await fetchAdminPasswordRemote(
+      const result = await verifyAdminPasswordRemote(
+        password,
         storeSettings.adminPassword || DEFAULT_ADMIN_PASSWORD
       );
-      if (password !== currentPass) {
-        setLoginError('كلمة السر غير صحيحة');
+      setAuthMode(result.mode);
+      if (!result.ok) {
+        const nextAttempts = failedAttempts + 1;
+        setFailedAttempts(nextAttempts);
+        if (nextAttempts >= 5) {
+          setLockoutUntil(Date.now() + 30_000);
+          setFailedAttempts(0);
+          setLoginError('محاولات خاطئة متكررة — انتظر 30 ثانية قبل المحاولة مجدداً');
+        } else {
+          setLoginError('كلمة السر غير صحيحة');
+        }
         onNotify('كلمة السر غير صحيحة');
         return;
       }
-      if (currentPass !== storeSettings.adminPassword) {
-        onAdminPasswordChange(currentPass);
-      }
+      setFailedAttempts(0);
+      setLockoutUntil(0);
       setAuthenticated(true);
-      onAuthenticatedChange?.(true);
+      onAuthenticatedChange?.(true, password);
       setPassword('');
       setLoginError(null);
       setShowChangePassword(false);
@@ -249,21 +268,19 @@ export function AdminModal({
       setChangePasswordError('كلمة السر الجديدة وتأكيدها غير متطابقتين');
       return;
     }
-    if (newVal.length < 4) {
-      setChangePasswordError('كلمة السر الجديدة يجب أن تتكون من 4 أحرف على الأقل');
+    if (newVal.length < 6) {
+      setChangePasswordError('كلمة السر الجديدة يجب أن تتكون من 6 أحرف على الأقل');
       return;
     }
 
     setSavingPassword(true);
     try {
-      const currentRemotePass = await fetchAdminPasswordRemote(
+      const result = await changeAdminPasswordSecureRemote(
+        oldVal,
+        newVal,
         storeSettings.adminPassword || DEFAULT_ADMIN_PASSWORD
       );
-      if (oldVal !== currentRemotePass) {
-        setChangePasswordError('كلمة السر القديمة غير صحيحة');
-        return;
-      }
-      const result = await updateAdminPasswordRemote(newVal);
+      setAuthMode(result.mode);
       if (!result.ok) {
         setChangePasswordError(result.error || 'تعذر حفظ كلمة السر في Supabase');
         return;
@@ -282,7 +299,7 @@ export function AdminModal({
 
   function handleAddItem(e: FormEvent) {
     e.preventDefault();
-    const price = Number(newPrice);
+    const price = sanitizePrice(newPrice, -1);
     if (!newAr.trim() || !(price > 0)) {
       onNotify('اكتب اسم الوجبة وسعراً صحيحاً');
       return;
@@ -301,7 +318,7 @@ export function AdminModal({
       ar: newAr.trim(),
       fr: newFr.trim() || newAr.trim(),
       price,
-      img: newImg.trim(),
+      img: sanitizeImageSrc(newImg),
       volumeMl,
       ingredients: newIngredients.trim() || undefined,
       available: newAvailable,
@@ -353,7 +370,7 @@ export function AdminModal({
   }
 
   function saveEditItem(id: number) {
-    const parsedPrice = Number(editItemDraft.price);
+    const parsedPrice = sanitizePrice(editItemDraft.price, -1);
     if (!editItemDraft.ar.trim() || !(parsedPrice > 0)) {
       onNotify('يرجى إدخال اسم عربي وسعر صحيح');
       return;
@@ -362,7 +379,7 @@ export function AdminModal({
       ar: editItemDraft.ar.trim(),
       fr: editItemDraft.fr.trim() || editItemDraft.ar.trim(),
       price: parsedPrice,
-      img: editItemDraft.img.trim(),
+      img: sanitizeImageSrc(editItemDraft.img),
       ingredients: editItemDraft.ingredients.trim() || undefined,
       available: editItemDraft.available,
       branchAvailability:
@@ -729,6 +746,15 @@ export function AdminModal({
           </div>
         ) : (
           <div className="space-y-5">
+            {authMode === 'legacy' && (
+              <div
+                role="status"
+                data-testid="admin-security-upgrade-notice"
+                className="rounded-xl border border-amber-500/45 bg-amber-950/45 px-4 py-2.5 text-xs font-bold text-amber-200"
+              >
+                تنبيه أمني: لتفعيل تشفير كلمة السر والتحقق من الأسعار على خادم قاعدة البيانات ومنع أي تلاعب خارجي، نفّذ ملف <span dir="ltr" className="font-mono text-[#f7e300]">supabase/schema.sql</span> المحدّث داخل SQL Editor في Supabase مرة واحدة.
+              </div>
+            )}
             {/* Utility bar */}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#1a1a1a] p-3.5">
               <p className="text-xs text-neutral-300">
@@ -1026,9 +1052,9 @@ export function AdminModal({
                           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
                             {/* Mini thumbnail preview or ? */}
                             <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/15 bg-[#101010]">
-                              {item.img ? (
+                              {sanitizeImageSrc(item.img) ? (
                                 <img
-                                  src={item.img}
+                                  src={sanitizeImageSrc(item.img)}
                                   alt={item.ar}
                                   referrerPolicy="no-referrer"
                                   className="h-full w-full object-cover"
@@ -1352,9 +1378,9 @@ export function AdminModal({
                         <div key={cat.id} className="py-2.5 space-y-2">
                           <div className="flex items-center gap-3">
                             <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#f7e300]/60 bg-[#101010]">
-                              {cat.image ? (
+                              {sanitizeImageSrc(cat.image) ? (
                                 <img
-                                  src={cat.image}
+                                  src={sanitizeImageSrc(cat.image)}
                                   alt={cat.ar}
                                   referrerPolicy="no-referrer"
                                   className="h-full w-full object-cover"

@@ -14,6 +14,7 @@ import {
   parseLocationInput,
   requestCurrentPosition,
 } from '../utils/geolocation';
+import { isValidCoordinates, sanitizeExternalUrl } from '../utils/security';
 import { LeafletSatelliteMap } from './LeafletSatelliteMap';
 
 const DEFAULT_CENTER: CustomerLocation = { lat: 36.842, lng: 7.721 };
@@ -157,7 +158,8 @@ export function DeliveryMapPicker({
     setExpanded(true);
   }
 
-  const standaloneUrl = typeof window !== 'undefined' ? window.location.href : '/';
+  const standaloneUrl =
+    typeof window !== 'undefined' ? sanitizeExternalUrl(window.location.href) || '/' : '/';
 
   return (
     <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#181818] p-3">
@@ -210,10 +212,10 @@ export function DeliveryMapPicker({
         </div>
       )}
 
-      {value && (
+      {isValidCoordinates(value) && (
         <div className="flex items-center justify-between gap-2 rounded-lg border border-[#f7e300]/30 bg-black/30 px-2.5 py-1.5 text-[11px]">
           <a
-            href={`https://www.google.com/maps?q=${value.lat},${value.lng}`}
+            href={`https://www.google.com/maps?q=${value.lat.toFixed(6)},${value.lng.toFixed(6)}`}
             target="_blank"
             rel="noopener noreferrer"
             data-testid="picker-selected-coords"

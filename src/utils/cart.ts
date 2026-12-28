@@ -9,30 +9,51 @@ import {
   OrderValidationResult,
 } from '../types/menu';
 import { CLOSE_HOUR, DELIVERY_MIN_FEE, OPEN_HOUR, WHATSAPP_NUMBER } from '../data/menu';
+import {
+  MAX_ORDER_ADDRESS_LENGTH,
+  MAX_ORDER_NAME_LENGTH,
+  MAX_ORDER_PHONE_LENGTH,
+  isValidCoordinates,
+  isValidPhoneNumber,
+  sanitizeDigitsOnly,
+  sanitizePlainText,
+  sanitizePrice,
+  sanitizeQuantity,
+} from './security';
 
 export function buildCartLines(menu: MenuItem[], cart: CartMap): CartLine[] {
   return menu
-    .filter((item) => (cart[item.id] ?? 0) > 0)
-    .map((item) => ({
-      ...item,
-      qty: cart[item.id],
-    }));
+    .map((item) => {
+      const qty = sanitizeQuantity(cart[item.id] ?? 0);
+      if (qty <= 0) return null;
+      return {
+        ...item,
+        price: sanitizePrice(item.price, 0),
+        qty,
+      };
+    })
+    .filter((line): line is CartLine => line !== null);
 }
 
 export function getTotalItemCount(lines: CartLine[]): number {
-  return lines.reduce((sum, line) => sum + line.qty, 0);
+  return lines.reduce((sum, line) => sum + sanitizeQuantity(line.qty), 0);
 }
 
 export function calculateSubtotal(lines: CartLine[]): number {
-  return lines.reduce((sum, line) => sum + line.price * line.qty, 0);
+  return lines.reduce(
+    (sum, line) => sum + sanitizePrice(line.price, 0) * sanitizeQuantity(line.qty),
+    0
+  );
 }
 
 export function calculateTotal(subtotal: number, deliveryFee = DELIVERY_MIN_FEE): number {
-  return subtotal > 0 ? subtotal + deliveryFee : 0;
+  const safeSubtotal = sanitizePrice(subtotal, 0);
+  const safeFee = sanitizePrice(deliveryFee, 0);
+  return safeSubtotal > 0 ? safeSubtotal + safeFee : 0;
 }
 
 export function formatPrice(price: number): string {
-  return `${price} دج`;
+  return `${sanitizePrice(price, 0)} دج`;
 }
 
 export function validateOrderForm(
@@ -40,7 +61,8 @@ export function validateOrderForm(
   form: OrderFormState,
   options?: { requireWilaya?: boolean; requireZone?: boolean }
 ): OrderValidationResult {
-  if (!lines.length) {
+  const validLines = lines.filter((l) => sanitizeQuantity(l.qty) > 0 && sanitizePrice(l.price, -1) >= 0);
+  if (!validLines.length) {
     return { valid: false, error: 'السلة فارغة، أضف وجبة من القائمة أولاً.' };
   }
   if (options?.requireWilaya && !form.wilayaId?.trim()) {
@@ -52,8 +74,14 @@ export function validateOrderForm(
   if (options?.requireZone && !form.zoneId?.trim() && !form.zoneName?.trim()) {
     return { valid: false, error: 'اختر منطقتك أو حيك لحساب تكلفة التوصيل بدقة.' };
   }
-  if (!form.name.trim() || !form.phone.trim() || !form.address.trim()) {
+  const cleanName = sanitizePlainText(form.name, MAX_ORDER_NAME_LENGTH);
+  const cleanPhone = sanitizePlainText(form.phone, MAX_ORDER_PHONE_LENGTH);
+  const cleanAddress = sanitizePlainText(form.address, MAX_ORDER_ADDRESS_LENGTH);
+  if (!cleanName || !cleanPhone || !cleanAddress) {
     return { valid: false, error: 'املأ الاسم ورقم الهاتف والعنوان.' };
+  }
+  if (!isValidPhoneNumber(cleanPhone)) {
+    return { valid: false, error: 'أدخل رقم هاتف جزائري أو دولي صحيح (9 إلى 15 رقماً).' };
   }
   return { valid: true };
 }
@@ -63,29 +91,41 @@ export function buildWhatsAppOrderMessage(
   form: OrderFormState,
   deliveryFee = DELIVERY_MIN_FEE
 ): string {
-  const subtotal = calculateSubtotal(lines);
-  const total = calculateTotal(subtotal, deliveryFee);
+  const safeLines = lines
+    .map((m) => ({
+      ...m,
+      price: sanitizePrice(m.price, 0),
+      qty: sanitizeQuantity(m.qty),
+      ar: sanitizePlainText(m.ar, 160),
+      fr: sanitizePlainText(m.fr, 160),
+    }))
+    .filter((m) => m.qty > 0);
+  const safeFee = sanitizePrice(deliveryFee, 0);
+  const subtotal = calculateSubtotal(safeLines);
+  const total = calculateTotal(subtotal, safeFee);
   const rows = ['*طلب جديد - أشكيم فود*'];
-  if (form.wilayaName?.trim()) {
-    rows.push(`الولاية: ${form.wilayaName.trim()}`);
+  const wilayaName = sanitizePlainText(form.wilayaName, 80);
+  if (wilayaName) {
+    rows.push(`الولاية: ${wilayaName}`);
   }
-  rows.push(`الفرع: ${form.branch.trim()}`);
-  if (form.zoneName?.trim()) {
-    rows.push(`المنطقة: ${form.zoneName.trim()}`);
+  rows.push(`الفرع: ${sanitizePlainText(form.branch, 100)}`);
+  const zoneName = sanitizePlainText(form.zoneName, 100);
+  if (zoneName) {
+    rows.push(`المنطقة: ${zoneName}`);
   }
   rows.push(
     '',
-    ...lines.map((m) => `• ${m.qty} × ${m.ar} (${m.fr}) = ${m.price * m.qty} دج`),
+    ...safeLines.map((m) => `• ${m.qty} × ${m.ar} (${m.fr}) = ${m.price * m.qty} دج`),
     '',
     `المجموع الفرعي: ${subtotal} دج`,
-    `تكلفة التوصيل: ${deliveryFee} دج`,
+    `تكلفة التوصيل: ${safeFee} دج`,
     `المجموع الإجمالي: ${total} دج`,
     '',
-    `الاسم: ${form.name.trim()}`,
-    `الهاتف: ${form.phone.trim()}`,
-    `العنوان: ${form.address.trim()}`
+    `الاسم: ${sanitizePlainText(form.name, MAX_ORDER_NAME_LENGTH)}`,
+    `الهاتف: ${sanitizePlainText(form.phone, MAX_ORDER_PHONE_LENGTH)}`,
+    `العنوان: ${sanitizePlainText(form.address, MAX_ORDER_ADDRESS_LENGTH)}`
   );
-  if (form.location) {
+  if (isValidCoordinates(form.location)) {
     rows.push(
       `الموقع على خرائط جوجل: https://www.google.com/maps?q=${form.location.lat.toFixed(6)},${form.location.lng.toFixed(6)}`
     );
@@ -99,8 +139,9 @@ export function buildWhatsAppUrl(
   phoneNumber = WHATSAPP_NUMBER,
   deliveryFee = DELIVERY_MIN_FEE
 ): string {
+  const safePhone = sanitizeDigitsOnly(phoneNumber, WHATSAPP_NUMBER);
   const message = buildWhatsAppOrderMessage(lines, form, deliveryFee);
-  return `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`;
+  return `https://wa.me/${safePhone}?text=${encodeURIComponent(message)}`;
 }
 
 export function getAlgiersHour(date = new Date()): number {

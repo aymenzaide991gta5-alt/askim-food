@@ -8,6 +8,7 @@ import {
 import { BranchInfo, EvaluatedBranchStatus } from '../types/menu';
 import { getBranchPhones } from '../utils/analytics';
 import { formatWhatsappDisplay } from '../utils/store';
+import { sanitizeDigitsOnly, sanitizeTelHref } from '../utils/security';
 import { AskimLogo } from './AskimLogo';
 
 interface FooterProps {
@@ -85,7 +86,7 @@ export function Footer({
                       <a
                         key={phone}
                         dir="ltr"
-                        href={`tel:${phone}`}
+                        href={sanitizeTelHref(phone) || undefined}
                         className="inline-flex items-center gap-1.5 font-latin text-sm sm:text-base font-bold text-[#f7e300] hover:underline tabular-nums"
                       >
                         <Phone className="h-3.5 w-3.5" aria-hidden="true" />
@@ -107,7 +108,7 @@ export function Footer({
               dir="ltr"
               target="_blank"
               rel="noopener noreferrer"
-              href={`https://wa.me/${whatsappNumber}`}
+              href={`https://wa.me/${sanitizeDigitsOnly(whatsappNumber, WHATSAPP_NUMBER)}`}
               className="inline-flex items-center gap-2 text-neutral-200 hover:text-[#f7e300] w-fit font-latin text-base font-bold tabular-nums"
             >
               <MessageCircle className="h-4 w-4 text-[#f7e300]" aria-hidden="true" />

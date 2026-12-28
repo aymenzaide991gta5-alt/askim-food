@@ -294,6 +294,48 @@
   animation: panel-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* ===== Leaflet Satellite Map Fixes (RTL isolation & exact pin lock) ===== */
+.leaflet-container {
+  direction: ltr !important;
+  font-family: 'Cairo', Tahoma, sans-serif;
+  background: #0e1419;
+  scroll-behavior: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.leaflet-container .leaflet-pane,
+.leaflet-container .leaflet-tile,
+.leaflet-container .leaflet-marker-icon,
+.leaflet-container .leaflet-marker-shadow {
+  direction: ltr !important;
+}
+
+.leaflet-container img.leaflet-tile {
+  max-width: none !important;
+  max-height: none !important;
+}
+
+.askim-leaflet-pin {
+  background: transparent !important;
+  border: 0 !important;
+  margin: 0;
+  padding: 0;
+  transition: none !important;
+  will-change: transform;
+}
+
+.leaflet-container .leaflet-control-zoom a {
+  background-color: rgba(10, 10, 10, 0.9) !important;
+  color: #f7e300 !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+  font-weight: 900;
+}
+
+.leaflet-container .leaflet-control-zoom a:hover {
+  background-color: #f7e300 !important;
+  color: #0a0a0a !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
