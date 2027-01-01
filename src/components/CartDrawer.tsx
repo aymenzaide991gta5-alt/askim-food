@@ -63,7 +63,7 @@ interface CartDrawerProps {
   onUpdateBatchItemQty: (batchId: string, itemId: number, delta: number) => void;
   onRemoveBatchItem: (batchId: string, itemId: number) => void;
   onRemoveBatch: (batchId: string) => void;
-  onClearCart: () => void;
+  onClearCart: (silent?: boolean) => void;
   onOrderSubmitted: (
     order: OrderRecord,
     zoneId?: string | null
@@ -363,6 +363,12 @@ export function CartDrawer({
         a.rel = 'noopener noreferrer';
         a.click();
       }
+      onClearCart(true);
+      setForm((prev) => ({
+        ...prev,
+        saucePreference: undefined,
+      }));
+      onClose();
     } finally {
       setSubmitting(false);
     }
@@ -389,7 +395,7 @@ export function CartDrawer({
             {hasAnyItems && (
               <button
                 type="button"
-                onClick={onClearCart}
+                onClick={() => onClearCart(false)}
                 className="text-xs font-bold text-neutral-400 hover:text-red-400 cursor-pointer"
               >
                 تفريغ السلة

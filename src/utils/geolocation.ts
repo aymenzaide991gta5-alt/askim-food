@@ -21,6 +21,7 @@ export const ANNABA_AREAS: AnnabaAreaOption[] = [
 
 export type GeolocationFailureReason =
   | 'unsupported'
+  | 'insecure_context'
   | 'permission_denied'
   | 'blocked_in_frame'
   | 'unavailable'
@@ -30,12 +31,14 @@ export type GeolocationAttemptResult =
   | {
       ok: true;
       location: CustomerLocation;
+      accuracy?: 'high' | 'coarse';
     }
   | {
       ok: false;
       reason: GeolocationFailureReason;
       message: string;
       inIframe: boolean;
+      isStandaloneApp?: boolean;
     };
 
 function isValidLatLng(lat: number, lng: number): boolean {
@@ -94,6 +97,8 @@ export interface RequestPositionOptions {
   highAccuracy?: boolean;
   geolocation?: GeolocationLike | null;
   inIframe?: boolean;
+  isSecureContext?: boolean;
+  isStandaloneApp?: boolean;
 }
 
 function getPositionPromise(
@@ -123,9 +128,24 @@ function detectInIframe(): boolean {
   }
 }
 
+export function detectEmbeddedApp(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const standaloneMatch =
+      window.matchMedia?.('(display-mode: standalone)').matches === true ||
+      (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+    const ua = window.navigator.userAgent || '';
+    const webViewMatch = /;\s*wv\)|FBAN|FBAV|Instagram|WhatsApp|Snapchat|TikTok/i.test(ua);
+    return standaloneMatch || webViewMatch;
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Attempts geolocation with automatic low-accuracy network fallback on timeout/unavailable,
- * and produces actionable Arabic guidance if blocked by browser or iframe permissions.
+ * Attempts geolocation directly in the click gesture so mobile browsers & WebViews
+ * display the native permission prompt. Falls back to coarse network location when
+ * GPS times out, is unavailable, or only approximate location permission is granted.
  */
 export async function requestCurrentPosition(
   opts: RequestPositionOptions = {}
@@ -137,13 +157,35 @@ export async function requestCurrentPosition(
         ? navigator.geolocation
         : null;
   const inIframe = opts.inIframe !== undefined ? opts.inIframe : detectInIframe();
+  const isStandaloneApp =
+    opts.isStandaloneApp !== undefined ? opts.isStandaloneApp : detectEmbeddedApp();
+  const secureContext =
+    opts.isSecureContext !== undefined
+      ? opts.isSecureContext
+      : typeof window !== 'undefined'
+        ? window.isSecureContext !== false
+        : true;
+
+  if (!secureContext) {
+    return {
+      ok: false,
+      reason: 'insecure_context',
+      inIframe,
+      isStandaloneApp,
+      message:
+        'تحديد الموقع التلقائي يتطلب فتح الموقع عبر رابط آمن (HTTPS) — افتح الرابط الرسمي أو اختر منطقتك / حدد النقطة على الخريطة أدناه.',
+    };
+  }
 
   if (!geo) {
     return {
       ok: false,
       reason: 'unsupported',
       inIframe,
-      message: 'المتصفح لا يدعم تحديد الموقع التلقائي — اختر منطقتك أو حدد النقطة على الخريطة أدناه.',
+      isStandaloneApp,
+      message: isStandaloneApp
+        ? 'هذا التطبيق لا يتيح ميزة الموقع التلقائي — فعّل إذن الموقع للتطبيق أو اختر منطقتك / حدد النقطة على الخريطة أدناه.'
+        : 'المتصفح لا يدعم تحديد الموقع التلقائي — اختر منطقتك أو حدد النقطة على الخريطة أدناه.',
     };
   }
 
@@ -152,49 +194,68 @@ export async function requestCurrentPosition(
   try {
     const location = await getPositionPromise(geo, {
       enableHighAccuracy: preferHigh,
-      timeout: preferHigh ? 9000 : 12000,
+      timeout: preferHigh ? 10000 : 12000,
       maximumAge: preferHigh ? 15000 : 60000,
     });
-    return { ok: true, location };
+    return { ok: true, location, accuracy: preferHigh ? 'high' : 'coarse' };
   } catch (firstErr) {
     const errObj = (firstErr ?? {}) as { code?: number; message?: string };
     const code = typeof errObj.code === 'number' ? errObj.code : 2;
     const rawMsg = String(errObj.message ?? '').toLowerCase();
+    const blockedByPolicy =
+      rawMsg.includes('permissions policy') ||
+      rawMsg.includes('secure origin') ||
+      rawMsg.includes('only secure') ||
+      (inIframe && code === 1);
 
-    // Retry once with lower accuracy (Wi-Fi / network) when GPS times out or is unavailable
-    if (preferHigh && (code === 2 || code === 3)) {
+    // Retry once with lower accuracy (Wi-Fi / cell / Android 12+ Approximate location)
+    if (preferHigh && !blockedByPolicy && (code === 1 || code === 2 || code === 3)) {
       try {
         const fallbackLocation = await getPositionPromise(geo, {
           enableHighAccuracy: false,
-          timeout: 10000,
+          timeout: 12000,
           maximumAge: 300000,
         });
-        return { ok: true, location: fallbackLocation };
+        return { ok: true, location: fallbackLocation, accuracy: 'coarse' };
       } catch (secondErr) {
         const secondObj = (secondErr ?? {}) as { code?: number; message?: string };
         return buildErrorResult(
           typeof secondObj.code === 'number' ? secondObj.code : code,
           String(secondObj.message ?? rawMsg),
-          inIframe
+          inIframe,
+          isStandaloneApp
         );
       }
     }
 
-    return buildErrorResult(code, rawMsg, inIframe);
+    return buildErrorResult(code, rawMsg, inIframe, isStandaloneApp);
   }
 }
 
 function buildErrorResult(
   code: number,
   rawMsg: string,
-  inIframe: boolean
+  inIframe: boolean,
+  isStandaloneApp: boolean
 ): Extract<GeolocationAttemptResult, { ok: false }> {
   const lower = rawMsg.toLowerCase();
+  if (lower.includes('secure origin') || lower.includes('only secure')) {
+    return {
+      ok: false,
+      reason: 'insecure_context',
+      inIframe,
+      isStandaloneApp,
+      message:
+        'تحديد الموقع التلقائي يتطلب رابط HTTPS آمن — اختر منطقتك أو حدد النقطة على الخريطة أدناه.',
+    };
+  }
+
   if (lower.includes('permissions policy') || (inIframe && code === 1)) {
     return {
       ok: false,
       reason: 'blocked_in_frame',
       inIframe,
+      isStandaloneApp,
       message:
         'نافذة المعاينة الحالية تمنع إذن GPS — افتح الموقع في نافذة جديدة أو اختر منطقتك / انقر على الخريطة مباشرة أدناه.',
     };
@@ -205,8 +266,10 @@ function buildErrorResult(
       ok: false,
       reason: 'permission_denied',
       inIframe,
-      message:
-        'تم رفض إذن الموقع في المتصفح — فعّل الموقع من إعدادات المتصفح أو اختر منطقتك / الصق رابط خرائط جوجل أدناه.',
+      isStandaloneApp,
+      message: isStandaloneApp
+        ? 'إذن الموقع غير مفعّل داخل التطبيق — افتح إعدادات الهاتف ← التطبيقات ← أشكيم فود ← الأذونات ← الموقع ← سماح، ثم اضغط «إعادة طلب إذن الموقع».'
+        : 'تم رفض إذن الموقع في المتصفح — اسمح بالموقع من إعدادات المتصفح أو أيقونة القفل بجانب الرابط، ثم اضغط «إعادة طلب إذن الموقع».',
     };
   }
 
@@ -215,8 +278,9 @@ function buildErrorResult(
       ok: false,
       reason: 'timeout',
       inIframe,
+      isStandaloneApp,
       message:
-        'استغرق تحديد الموقع وقتاً طويلاً — يمكنك اختيار منطقتك فوراً أو تحديد النقطة على الخريطة أدناه.',
+        'استغرق تحديد الموقع وقتاً طويلاً — تأكد من تشغيل GPS واضغط «إعادة طلب إذن الموقع» أو حدد النقطة مباشرة على الخريطة.',
     };
   }
 
@@ -224,8 +288,10 @@ function buildErrorResult(
     ok: false,
     reason: 'unavailable',
     inIframe,
-    message:
-      'إشارة الموقع غير متوفرة حالياً في جهازك — اختر منطقتك أو حدد النقطة على الخريطة أو الصق رابط خرائط جوجل.',
+    isStandaloneApp,
+    message: isStandaloneApp
+      ? 'خدمة الموقع (GPS) غير مفعّلة في الجهاز — شغّل الموقع من شريط الإشعارات ثم اضغط «إعادة طلب إذن الموقع» أو اختر منطقتك أدناه.'
+      : 'إشارة الموقع غير متوفرة حالياً في جهازك — فعّل GPS واضغط «إعادة طلب إذن الموقع» أو اختر منطقتك / حدد النقطة على الخريطة.',
   };
 }
 

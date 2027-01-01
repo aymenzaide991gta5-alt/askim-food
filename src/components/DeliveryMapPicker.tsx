@@ -11,6 +11,7 @@ import {
 import { CustomerLocation } from '../types/menu';
 import {
   ANNABA_AREAS,
+  GeolocationFailureReason,
   parseLocationInput,
   requestCurrentPosition,
 } from '../utils/geolocation';
@@ -50,6 +51,8 @@ export function DeliveryMapPicker({
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [locating, setLocating] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
+  const [gpsReason, setGpsReason] = useState<GeolocationFailureReason | null>(null);
+  const [gpsHint, setGpsHint] = useState<string | null>(null);
   const [blockedInFrame, setBlockedInFrame] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -75,18 +78,24 @@ export function DeliveryMapPicker({
   const handleLocateMe = useCallback(async () => {
     setLocating(true);
     setGpsError(null);
+    setGpsReason(null);
+    setGpsHint(null);
     setBlockedInFrame(false);
 
     const result = await requestCurrentPosition({ highAccuracy: true });
     if (result.ok) {
-      moveCameraTo(result.location, 18);
+      moveCameraTo(result.location, result.accuracy === 'coarse' ? 16 : 18);
       onChange(result.location);
+      if (result.accuracy === 'coarse') {
+        setGpsHint('تم تحديد موقعك التقريبي — يمكنك سحب الدبوس لتحديد المبنى بدقة.');
+      }
       setExpanded(true);
       setLocating(false);
       return;
     }
 
     setBlockedInFrame(result.reason === 'blocked_in_frame');
+    setGpsReason(result.reason);
     setGpsError(result.message);
     setExpanded(true);
     setLocating(false);
@@ -191,24 +200,49 @@ export function DeliveryMapPicker({
         </div>
       </div>
 
+      {gpsHint && !gpsError && (
+        <p
+          role="status"
+          className="rounded-md border border-emerald-500/35 bg-emerald-950/40 px-2.5 py-1.5 text-[11px] font-medium text-emerald-200"
+        >
+          {gpsHint}
+        </p>
+      )}
+
       {gpsError && (
         <div
           role="status"
           data-testid="picker-gps-error"
-          className="rounded-md bg-amber-950/60 border border-amber-500/35 px-2.5 py-2 text-[11px] font-medium text-amber-200 space-y-1.5"
+          className="rounded-md bg-amber-950/60 border border-amber-500/35 px-2.5 py-2 text-[11px] font-medium text-amber-200 space-y-2"
         >
-          <p>{gpsError}</p>
-          {blockedInFrame && (
-            <a
-              href={standaloneUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded bg-[#f7e300] px-2 py-1 text-[11px] font-black text-[#0a0a0a] hover:bg-[#ffed29]"
-            >
-              <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
-              <span>فتح في نافذة مستقلة لتفعيل GPS</span>
-            </a>
-          )}
+          <p className="leading-relaxed">{gpsError}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            {(gpsReason === 'permission_denied' ||
+              gpsReason === 'unavailable' ||
+              gpsReason === 'timeout') && (
+              <button
+                type="button"
+                disabled={locating}
+                data-testid="picker-retry-gps-btn"
+                onClick={() => void handleLocateMe()}
+                className="inline-flex items-center gap-1 rounded bg-[#f7e300] px-2.5 py-1 text-[11px] font-black text-[#0a0a0a] hover:bg-[#ffed29] disabled:opacity-60 cursor-pointer"
+              >
+                <LocateFixed className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>إعادة طلب إذن الموقع</span>
+              </button>
+            )}
+            {blockedInFrame && (
+              <a
+                href={standaloneUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded bg-[#f7e300] px-2 py-1 text-[11px] font-black text-[#0a0a0a] hover:bg-[#ffed29]"
+              >
+                <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>فتح في نافذة مستقلة لتفعيل GPS</span>
+              </a>
+            )}
+          </div>
         </div>
       )}
 

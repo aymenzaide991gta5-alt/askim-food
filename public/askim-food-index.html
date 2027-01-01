@@ -426,24 +426,37 @@
     }
     function requestSafeLocation(onOk, onFail) {
       const inFrame = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
+      const isApp = (() => {
+        try {
+          const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+          const ua = window.navigator.userAgent || '';
+          return standalone || /;\s*wv\)|FBAN|FBAV|Instagram|WhatsApp|Snapchat|TikTok/i.test(ua);
+        } catch (_) { return false; }
+      })();
+      if (window.isSecureContext === false) {
+        onFail('تحديد الموقع التلقائي يتطلب رابط HTTPS آمن — اختر منطقتك أو الصق رابط خرائط جوجل.', inFrame);
+        return;
+      }
       if (!navigator.geolocation) {
-        onFail('المتصفح لا يدعم الموقع التلقائي — اختر منطقتك أو الصق رابط خرائط جوجل.', inFrame);
+        onFail(isApp ? 'هذا التطبيق لا يتيح الموقع التلقائي — فعّل إذن الموقع للتطبيق أو اختر منطقتك.' : 'المتصفح لا يدعم الموقع التلقائي — اختر منطقتك أو الصق رابط خرائط جوجل.', inFrame);
         return;
       }
       const tryGet = (highAcc, canRetry) => {
         navigator.geolocation.getCurrentPosition(
           (pos) => onOk({ lat: Number(pos.coords.latitude.toFixed(6)), lng: Number(pos.coords.longitude.toFixed(6)) }),
           (err) => {
-            if (canRetry && (err.code === 2 || err.code === 3)) return tryGet(false, false);
-            if (inFrame && err.code === 1) {
+            const msg = String((err && err.message) || '').toLowerCase();
+            const blockedPolicy = msg.includes('permissions policy') || msg.includes('secure origin') || (inFrame && err.code === 1);
+            if (canRetry && !blockedPolicy && (err.code === 1 || err.code === 2 || err.code === 3)) return tryGet(false, false);
+            if (blockedPolicy) {
               onFail('نافذة المعاينة تمنع إذن GPS — افتح الموقع في نافذة مستقلة أو اختر منطقتك / الصق رابط خرائط جوجل.', true);
             } else if (err.code === 1) {
-              onFail('تم رفض إذن الموقع في المتصفح — اختر منطقتك أو الصق رابط خرائط جوجل أدناه.', false);
+              onFail(isApp ? 'إذن الموقع غير مفعّل داخل التطبيق — افتح إعدادات الهاتف ← التطبيقات ← أشكيم فود ← الأذونات ← الموقع ← سماح ثم أعد المحاولة.' : 'تم رفض إذن الموقع في المتصفح — اسمح بالموقع من إعدادات المتصفح ثم أعد المحاولة.', false);
             } else {
-              onFail('إشارة الموقع غير متاحة حالياً — اختر منطقتك أو الصق رابط خرائط جوجل أدناه.', inFrame);
+              onFail(isApp ? 'خدمة الموقع (GPS) غير مفعّلة في الجهاز — شغّل الموقع من شريط الإشعارات ثم أعد المحاولة.' : 'إشارة الموقع غير متاحة حالياً — اختر منطقتك أو الصق رابط خرائط جوجل أدناه.', inFrame);
             }
           },
-          { enableHighAccuracy: highAcc, timeout: 8000, maximumAge: 120000 }
+          { enableHighAccuracy: highAcc, timeout: highAcc ? 10000 : 12000, maximumAge: highAcc ? 15000 : 300000 }
         );
       };
       tryGet(true, true);
@@ -1320,6 +1333,9 @@
       const a = document.createElement('a');
       a.href = 'https://wa.me/' + waDigits + '?text=' + encodeURIComponent(msg);
       a.target = '_blank'; a.rel = 'noopener noreferrer'; a.click();
+      cart = {};
+      updateCartUI();
+      document.getElementById('cart-bg').classList.remove('open');
       toast('تم تسجيل الطلب وإرساله عبر واتساب');
     };
 

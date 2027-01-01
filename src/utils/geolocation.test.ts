@@ -56,12 +56,82 @@ test('requestCurrentPosition retries with low accuracy when high accuracy times 
     },
   };
 
-  const result = await requestCurrentPosition({ geolocation: mockGeo, inIframe: false });
+  const result = await requestCurrentPosition({ geolocation: mockGeo, inIframe: false, isSecureContext: true });
   assert.equal(calls, 2);
   assert.deepEqual(result, {
     ok: true,
     location: { lat: 36.798662, lng: 7.737328 },
+    accuracy: 'coarse',
   });
+});
+
+test('requestCurrentPosition retries with coarse accuracy when precise permission returns code 1', async () => {
+  let calls = 0;
+  const mockGeo: GeolocationLike = {
+    getCurrentPosition(success, error, options) {
+      calls += 1;
+      if (calls === 1) {
+        assert.equal(options?.enableHighAccuracy, true);
+        error?.({ code: 1, message: 'User denied precise location' });
+        return;
+      }
+      assert.equal(options?.enableHighAccuracy, false);
+      success({ coords: { latitude: 36.8175, longitude: 7.71778 } });
+    },
+  };
+
+  const result = await requestCurrentPosition({
+    geolocation: mockGeo,
+    inIframe: false,
+    isSecureContext: true,
+    isStandaloneApp: true,
+  });
+  assert.equal(calls, 2);
+  assert.deepEqual(result, {
+    ok: true,
+    location: { lat: 36.8175, lng: 7.71778 },
+    accuracy: 'coarse',
+  });
+});
+
+test('requestCurrentPosition returns app-specific guidance when denied in standalone app', async () => {
+  const mockGeo: GeolocationLike = {
+    getCurrentPosition(_success, error) {
+      error?.({ code: 1, message: 'Permission denied' });
+    },
+  };
+
+  const result = await requestCurrentPosition({
+    geolocation: mockGeo,
+    inIframe: false,
+    isSecureContext: true,
+    isStandaloneApp: true,
+  });
+  assert.equal(result.ok, false);
+  if (!result.ok) {
+    assert.equal(result.reason, 'permission_denied');
+    assert.equal(result.isStandaloneApp, true);
+    assert.match(result.message, /التطبيق/);
+  }
+});
+
+test('requestCurrentPosition reports insecure context without calling geolocation', async () => {
+  let called = false;
+  const mockGeo: GeolocationLike = {
+    getCurrentPosition() {
+      called = true;
+    },
+  };
+
+  const result = await requestCurrentPosition({
+    geolocation: mockGeo,
+    isSecureContext: false,
+  });
+  assert.equal(called, false);
+  assert.equal(result.ok, false);
+  if (!result.ok) {
+    assert.equal(result.reason, 'insecure_context');
+  }
 });
 
 test('requestCurrentPosition detects blocked iframe permission policy cleanly', async () => {
@@ -74,7 +144,7 @@ test('requestCurrentPosition detects blocked iframe permission policy cleanly', 
     },
   };
 
-  const result = await requestCurrentPosition({ geolocation: mockGeo, inIframe: true });
+  const result = await requestCurrentPosition({ geolocation: mockGeo, inIframe: true, isSecureContext: true });
   assert.equal(result.ok, false);
   if (!result.ok) {
     assert.equal(result.reason, 'blocked_in_frame');

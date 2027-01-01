@@ -539,10 +539,12 @@ export default function App() {
     });
   }
 
-  function handleClearCart() {
+  function handleClearCart(silent = false) {
     setCart({});
     setRandomBatches([]);
-    notify('تم تفريغ السلة');
+    if (!silent) {
+      notify('تم تفريغ السلة');
+    }
   }
 
   function handleAddAdminItem(itemData: Omit<MenuItem, 'id'>) {
