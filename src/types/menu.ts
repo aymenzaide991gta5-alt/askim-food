@@ -124,6 +124,8 @@ export interface CustomerLocation {
   lng: number;
 }
 
+export type SaucePreference = 'both' | 'spicy' | 'mayo' | 'none';
+
 export interface OrderFormState {
   wilayaId?: string;
   wilayaName?: string;
@@ -133,6 +135,7 @@ export interface OrderFormState {
   name: string;
   phone: string;
   address: string;
+  saucePreference?: SaucePreference;
   location?: CustomerLocation | null;
 }
 
@@ -159,6 +162,7 @@ export interface OrderRecord {
   customerName: string;
   customerPhone: string;
   address: string;
+  saucePreference?: SaucePreference;
   items: OrderLineSnapshot[];
   subtotal: number;
   deliveryFee: number;

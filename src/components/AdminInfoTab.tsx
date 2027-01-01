@@ -20,6 +20,7 @@ import {
   formatRelativeArabicDate,
 } from '../utils/analytics';
 import { formatPrice } from '../utils/cart';
+import { AdminOrdersList } from './AdminOrdersList';
 import { AskimHeartIcon } from './AskimHeartIcon';
 
 interface AdminInfoTabProps {
@@ -32,6 +33,8 @@ interface AdminInfoTabProps {
   comments: CommentsMap;
   onOpenItemComments: (item: MenuItem) => void;
   onToggleCommentOwnerHeart: (itemId: number, commentId: string) => void;
+  onDeleteOrder: (orderId: string) => void | Promise<void>;
+  onRefreshOrders?: () => void | Promise<void>;
   onClearOrders: () => void;
 }
 
@@ -45,6 +48,8 @@ export function AdminInfoTab({
   comments,
   onOpenItemComments,
   onToggleCommentOwnerHeart,
+  onDeleteOrder,
+  onRefreshOrders,
   onClearOrders,
 }: AdminInfoTabProps) {
   const [selectedWilayaId, setSelectedWilayaId] = useState<string>('all');
@@ -379,43 +384,24 @@ export function AdminInfoTab({
 
       {/* Recent completed orders log */}
       <section className="space-y-3">
-        <h3 className="inline-flex items-center gap-2 text-sm font-black text-white">
-          <ClipboardList className="h-4 w-4 text-[#f7e300]" aria-hidden="true" />
-          <span>
-            {isGlobal
-              ? 'سجل آخر الطلبات'
-              : `آخر طلبات ولاية ${insights.selectedWilayaName}`}
-          </span>
-        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="inline-flex items-center gap-2 text-sm font-black text-white">
+            <ClipboardList className="h-4 w-4 text-[#f7e300]" aria-hidden="true" />
+            <span>
+              {isGlobal
+                ? `سجل آخر الطلبات (${insights.orders.length})`
+                : `آخر طلبات ولاية ${insights.selectedWilayaName} (${insights.orders.length})`}
+            </span>
+          </h3>
+        </div>
 
-        {insights.orders.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-white/15 bg-[#101010] p-5 text-center text-xs text-neutral-400">
-            لا توجد طلبات مسجلة في هذا النطاق بعد.
-          </div>
-        ) : (
-          <div className="max-h-64 overflow-y-auto divide-y divide-white/10 rounded-xl border border-white/10 bg-[#1a1a1a] px-4">
-            {insights.orders.slice(0, 20).map((order) => (
-              <div key={order.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <p className="font-bold text-white truncate">
-                    {order.customerName} · <span className="text-[#f7e300]">{order.branchName}</span>
-                  </p>
-                  <p className="text-neutral-400 truncate">
-                    {order.items.map((i) => `${i.qty}× ${i.ar}`).join('، ')}
-                  </p>
-                </div>
-                <div className="text-left shrink-0">
-                  <p className="font-latin text-sm font-black text-[#f7e300] tabular-nums">
-                    {formatPrice(order.total)}
-                  </p>
-                  <p className="text-[10px] text-neutral-500">
-                    {formatRelativeArabicDate(order.createdAt)}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+        <AdminOrdersList
+          orders={insights.orders}
+          emptyMessage="لا توجد طلبات مسجلة في هذا النطاق بعد."
+          onDeleteOrder={onDeleteOrder}
+          onRefreshOrders={onRefreshOrders}
+          testIdPrefix="info-orders"
+        />
       </section>
     </div>
   );

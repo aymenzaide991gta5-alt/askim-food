@@ -175,4 +175,15 @@ test('computeOrderStats aggregates global and per-branch totals, delivery revenu
   const todayStats = computeOrderStats(orders, allBranches, 'today', now);
   assert.equal(todayStats.totalOrders, 1);
   assert.equal(todayStats.totalRevenue, 2100);
+
+  // Deleting an unpaid/canceled order decrements global & branch totals immediately
+  const afterDelete = orders.filter((o) => o.id !== 'o1');
+  const reducedStats = computeOrderStats(afterDelete, allBranches, 'all', now);
+  assert.equal(reducedStats.totalOrders, 1);
+  assert.equal(reducedStats.mealsRevenue, 600);
+  assert.equal(reducedStats.deliveryRevenue, 100);
+  assert.equal(reducedStats.totalRevenue, 700);
+  assert.equal(reducedStats.branches.find((b) => b.branchId === 'elhadjar')?.ordersCount, 0);
+  assert.equal(reducedStats.branches.find((b) => b.branchId === 'elhadjar')?.totalRevenue, 0);
+  assert.equal(reducedStats.branches.find((b) => b.branchId === 'sidiammar')?.totalRevenue, 700);
 });

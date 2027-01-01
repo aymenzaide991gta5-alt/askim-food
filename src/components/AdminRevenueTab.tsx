@@ -1,13 +1,20 @@
 import { useMemo, useState } from 'react';
-import { Banknote, MapPin, PackageCheck, Truck, Wallet } from 'lucide-react';
+import { ClipboardList, Banknote, MapPin, PackageCheck, Truck, Wallet } from 'lucide-react';
 import { BranchInfo, OrderRecord, StatsPeriod, Wilaya } from '../types/menu';
-import { computeWilayaOrderStats } from '../utils/analytics';
+import {
+  computeWilayaOrderStats,
+  filterOrdersByPeriod,
+  resolveOrderWilayaId,
+} from '../utils/analytics';
 import { formatPrice } from '../utils/cart';
+import { AdminOrdersList } from './AdminOrdersList';
 
 interface AdminRevenueTabProps {
   wilayas: Wilaya[];
   branches: BranchInfo[];
   orders: OrderRecord[];
+  onDeleteOrder: (orderId: string) => void | Promise<void>;
+  onRefreshOrders?: () => void | Promise<void>;
 }
 
 const PERIOD_OPTIONS: { id: StatsPeriod; label: string }[] = [
@@ -17,7 +24,13 @@ const PERIOD_OPTIONS: { id: StatsPeriod; label: string }[] = [
   { id: 'month', label: 'آخر 30 يوماً' },
 ];
 
-export function AdminRevenueTab({ wilayas, branches, orders }: AdminRevenueTabProps) {
+export function AdminRevenueTab({
+  wilayas,
+  branches,
+  orders,
+  onDeleteOrder,
+  onRefreshOrders,
+}: AdminRevenueTabProps) {
   const [period, setPeriod] = useState<StatsPeriod>('all');
   const [selectedWilayaId, setSelectedWilayaId] = useState<string>('all');
 
@@ -25,6 +38,12 @@ export function AdminRevenueTab({ wilayas, branches, orders }: AdminRevenueTabPr
     () => computeWilayaOrderStats(orders, branches, wilayas, selectedWilayaId, period),
     [orders, branches, wilayas, selectedWilayaId, period]
   );
+
+  const scopedOrders = useMemo(() => {
+    const byPeriod = filterOrdersByPeriod(orders, period);
+    if (selectedWilayaId === 'all') return byPeriod;
+    return byPeriod.filter((o) => resolveOrderWilayaId(o, branches, wilayas) === selectedWilayaId);
+  }, [orders, branches, wilayas, selectedWilayaId, period]);
 
   const isFiltered = selectedWilayaId !== 'all';
 
@@ -266,6 +285,25 @@ export function AdminRevenueTab({ wilayas, branches, orders }: AdminRevenueTabPr
             ))}
           </div>
         )}
+      </section>
+
+      {/* Scoped Orders Log for Deleting Unpaid/Canceled Orders Directly From Revenue */}
+      <section className="space-y-3">
+        <h4 className="inline-flex items-center gap-2 text-sm font-black text-white">
+          <ClipboardList className="h-4 w-4 text-[#f7e300]" aria-hidden="true" />
+          <span>
+            {isFiltered
+              ? `طلبات ولاية ${stats.filtered.wilayaName} (${scopedOrders.length})`
+              : `آخر الطلبات المسجّلة (${scopedOrders.length})`}
+          </span>
+        </h4>
+        <AdminOrdersList
+          orders={scopedOrders}
+          emptyMessage="لا توجد طلبات مسجلة في هذه الفترة بعد."
+          onDeleteOrder={onDeleteOrder}
+          onRefreshOrders={onRefreshOrders}
+          testIdPrefix="revenue-orders"
+        />
       </section>
     </div>
   );

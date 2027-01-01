@@ -2,11 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BRANCHES, DEFAULT_MENU, MENU_CATEGORIES } from '../data/menu';
 import {
+  SAUCE_OPTIONS,
+  appendSauceNoteToAddress,
   buildCartLines,
   buildWhatsAppOrderMessage,
   buildWhatsAppUrl,
   calculateSubtotal,
   calculateTotal,
+  extractSauceFromAddress,
   filterMenuItems,
   getTotalItemCount,
   isRestaurantOpen,
@@ -240,6 +243,35 @@ test('newly added empty categories remain visible in the menu, when selected in 
   const searchSections = getVisibleCategories(customCategories, searchFiltered, 'all', [], 'كريب مالح');
   assert.ok(searchSections.some((s) => s.category.id === 'cat_crepes'));
 });
+
+test('optional spicy and mayonnaise selector formats WhatsApp messages and round-trips inside 240-char address cap', () => {
+  const lines = buildCartLines(DEFAULT_MENU, { [DEFAULT_MENU[0].id]: 1 });
+  const baseForm = { branch: 'الحجار', name: 'سامي', phone: '0550112233', address: 'حي 500 مسكن' };
+
+  assert.equal(SAUCE_OPTIONS.length, 4);
+
+  // When unselected, WhatsApp message omits the line
+  const plainMsg = buildWhatsAppOrderMessage(lines, baseForm);
+  assert.equal(plainMsg.includes('الحار والمايونيز'), false);
+
+  for (const opt of SAUCE_OPTIONS) {
+    const msg = buildWhatsAppOrderMessage(lines, { ...baseForm, saucePreference: opt.id });
+    assert.ok(msg.includes(`الحار والمايونيز: ${opt.label}`), `Missing sauce label for ${opt.id}`);
+
+    const stored = appendSauceNoteToAddress(baseForm.address, opt.id);
+    assert.ok(stored.length <= 240);
+    const parsed = extractSauceFromAddress(stored);
+    assert.equal(parsed.cleanAddress, 'حي 500 مسكن');
+    assert.equal(parsed.sauceLabel, opt.shortLabel);
+  }
+
+  // Long addresses still stay within PostgreSQL 240-char limit with tag preserved
+  const longAddr = 'أ'.repeat(240);
+  const capped = appendSauceNoteToAddress(longAddr, 'both');
+  assert.ok(capped.length <= 240);
+  assert.equal(extractSauceFromAddress(capped).sauceLabel, 'حار + مايونيز');
+});
+
 
 
 

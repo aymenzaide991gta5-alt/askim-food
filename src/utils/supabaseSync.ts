@@ -511,6 +511,7 @@ export function mergeRemoteCommentsWithLocal(
 export interface SupabaseHydrationPayload {
   categories: MenuCategory[] | null;
   menu: MenuItem[] | null;
+  menuRowCount: number | null;
   wilayas: Wilaya[] | null;
   deliveryZones: DeliveryZone[] | null;
   branches: BranchInfo[] | null;
@@ -543,6 +544,7 @@ export async function fetchAllSupabaseData(options?: {
   const empty: SupabaseHydrationPayload = {
     categories: null,
     menu: null,
+    menuRowCount: null,
     wilayas: null,
     deliveryZones: null,
     branches: null,
@@ -592,8 +594,11 @@ export async function fetchAllSupabaseData(options?: {
     if (!catRes.error && Array.isArray(catRes.data) && catRes.data.length > 0) {
       empty.categories = (catRes.data as CategoryRow[]).map(categoryRowToModel);
     }
-    if (!menuRes.error && Array.isArray(menuRes.data) && menuRes.data.length > 0) {
-      empty.menu = (menuRes.data as MenuItemRow[]).map(menuItemRowToModel);
+    if (!menuRes.error && Array.isArray(menuRes.data)) {
+      empty.menuRowCount = menuRes.data.length;
+      if (menuRes.data.length > 0) {
+        empty.menu = (menuRes.data as MenuItemRow[]).map(menuItemRowToModel);
+      }
     }
     if (!wilayaRes.error && Array.isArray(wilayaRes.data) && wilayaRes.data.length > 0) {
       empty.wilayas = (wilayaRes.data as WilayaRow[]).map(wilayaRowToModel);
@@ -1034,6 +1039,14 @@ export async function upsertStoreSettingsRemote(
   }
 }
 
+export interface OrderSubmitResult {
+  ok: boolean;
+  order: OrderRecord;
+  serverValidated: boolean;
+  error?: string;
+  missingMenuItem?: boolean;
+}
+
 /**
  * Submits an order using PostgreSQL server-side price verification (`create_validated_order` RPC)
  * so unit prices, delivery fee, and grand total are recomputed on the database server and
@@ -1042,7 +1055,7 @@ export async function upsertStoreSettingsRemote(
 export async function submitOrderSecureRemote(
   order: OrderRecord,
   zoneId?: string | null
-): Promise<{ ok: boolean; order: OrderRecord; serverValidated: boolean }> {
+): Promise<OrderSubmitResult> {
   const safeOrder = sanitizeOrderRecord(order);
   try {
     const rpcRes = await withTimeout(
@@ -1062,21 +1075,41 @@ export async function submitOrderSecureRemote(
           })),
         })
       ),
-      6500
+      8000
     );
     if (!rpcRes.error && rpcRes.data && typeof rpcRes.data === 'object') {
       const serverRow = rpcRes.data as OrderRow;
       return { ok: true, order: orderRowToModel(serverRow), serverValidated: true };
     }
     if (!isRpcMissingError(rpcRes.error)) {
-      return { ok: false, order: safeOrder, serverValidated: true };
+      const msg = rpcRes.error?.message || 'تعذّر تسجيل الطلب في قاعدة البيانات';
+      const missingMenuItem = /menu item .* does not exist|unavailable or does not exist/i.test(msg);
+      return {
+        ok: false,
+        order: safeOrder,
+        serverValidated: true,
+        error: missingMenuItem
+          ? 'بعض الوجبات في السلة غير مضافة بعد في جدول menu_items في Supabase — اضغط «مزامنة الوجبات الناقصة» في لوحة الإدارة'
+          : msg,
+        missingMenuItem,
+      };
     }
-  } catch {
-    // Fallback below only if RPC is not deployed yet
+  } catch (err) {
+    return {
+      ok: false,
+      order: safeOrder,
+      serverValidated: true,
+      error: err instanceof Error ? err.message : 'تعذّر الاتصال بقاعدة البيانات',
+    };
   }
 
   const ok = await insertOrderRemote(safeOrder);
-  return { ok, order: safeOrder, serverValidated: false };
+  return {
+    ok,
+    order: safeOrder,
+    serverValidated: false,
+    ...(ok ? {} : { error: 'تعذّر حفظ الطلب في Supabase — تحقق من الاتصال' }),
+  };
 }
 
 export async function insertOrderRemote(order: OrderRecord): Promise<boolean> {
@@ -1095,6 +1128,53 @@ export async function insertOrderRemote(order: OrderRecord): Promise<boolean> {
     return !error;
   } catch {
     return false;
+  }
+}
+
+export async function deleteOrderRemote(
+  orderId: string,
+  adminPassword?: string
+): Promise<{ ok: boolean; error?: string; rpcMissing?: boolean }> {
+  const cleanId = orderId.trim();
+  if (!cleanId) return { ok: false, error: 'معرّف الطلب غير صالح' };
+
+  if (adminPassword) {
+    try {
+      const rpcRes = await withTimeout(
+        Promise.resolve(
+          supabase.rpc('delete_admin_order', {
+            input_password: adminPassword,
+            target_order_id: cleanId,
+          })
+        ),
+        7000
+      );
+      if (!rpcRes.error) {
+        return { ok: rpcRes.data === true };
+      }
+      if (isRpcMissingError(rpcRes.error)) {
+        return {
+          ok: false,
+          rpcMissing: true,
+          error: 'دالة حذف الطلب الفردي غير مضافة بعد في SQL — نفّذ كود SQL المحدّث مرة واحدة',
+        };
+      }
+      return {
+        ok: false,
+        error: rpcRes.error.message || 'تعذّر حذف الطلب من قاعدة البيانات',
+      };
+    } catch {
+      return { ok: false, error: 'تعذّر الاتصال بقاعدة البيانات لحذف الطلب' };
+    }
+  }
+
+  try {
+    const { error } = await supabase.from('orders').delete().eq('id', cleanId);
+    return error
+      ? { ok: false, error: error.message || 'تعذّر حذف الطلب من قاعدة البيانات' }
+      : { ok: true };
+  } catch {
+    return { ok: false, error: 'تعذّر الاتصال بقاعدة البيانات' };
   }
 }
 
@@ -1122,6 +1202,60 @@ export async function clearOrdersRemote(adminPassword?: string): Promise<boolean
     return !error;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Safely inserts any missing default menu items into `public.menu_items` (with `ignoreDuplicates: true`)
+ * so existing owner edits in Supabase are never overwritten and all 299 meals pass `create_validated_order`.
+ */
+export async function syncMissingDefaultMenuItemsRemote(
+  categories: MenuCategory[],
+  defaultMenu: MenuItem[]
+): Promise<{ ok: boolean; inserted: number; error?: string }> {
+  try {
+    const { data: existingRows, error: fetchErr } = await withTimeout(
+      Promise.resolve(supabase.from('menu_items').select('id')),
+      8000
+    );
+    if (fetchErr) {
+      return { ok: false, inserted: 0, error: fetchErr.message };
+    }
+    const existingIds = new Set<number>(
+      Array.isArray(existingRows) ? existingRows.map((r) => Number((r as { id: number }).id)) : []
+    );
+    const missing = defaultMenu.filter((item) => !existingIds.has(item.id));
+    if (missing.length === 0) {
+      return { ok: true, inserted: 0 };
+    }
+
+    if (categories.length > 0) {
+      await supabase
+        .from('menu_categories')
+        .upsert(
+          categories.map((c, idx) => categoryModelToRow(c, idx)),
+          { onConflict: 'id', ignoreDuplicates: true }
+        );
+    }
+
+    const chunkSize = 50;
+    for (let i = 0; i < missing.length; i += chunkSize) {
+      const chunk = missing.slice(i, i + chunkSize);
+      const rows = chunk.map((m, offset) => menuItemModelToRow(m, i + offset));
+      const { error } = await supabase
+        .from('menu_items')
+        .upsert(rows, { onConflict: 'id', ignoreDuplicates: true });
+      if (error) {
+        return { ok: false, inserted: i, error: error.message };
+      }
+    }
+    return { ok: true, inserted: missing.length };
+  } catch (err) {
+    return {
+      ok: false,
+      inserted: 0,
+      error: err instanceof Error ? err.message : 'تعذّر الاتصال بـ Supabase',
+    };
   }
 }
 

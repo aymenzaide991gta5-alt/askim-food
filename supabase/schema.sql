@@ -469,6 +469,29 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION public.delete_admin_order(input_password TEXT, target_order_id TEXT)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_deleted INTEGER := 0;
+BEGIN
+  IF NOT public.verify_admin_password(input_password) THEN
+    RAISE EXCEPTION 'Unauthorized';
+  END IF;
+
+  IF target_order_id IS NULL OR char_length(trim(target_order_id)) = 0 THEN
+    RETURN FALSE;
+  END IF;
+
+  DELETE FROM public.orders WHERE id = trim(target_order_id);
+  GET DIAGNOSTICS v_deleted = ROW_COUNT;
+  RETURN v_deleted > 0;
+END;
+$$;
+
 CREATE OR REPLACE FUNCTION public.clear_admin_orders(input_password TEXT)
 RETURNS BOOLEAN
 LANGUAGE plpgsql
@@ -489,12 +512,14 @@ REVOKE ALL ON FUNCTION public.verify_admin_password(TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.change_admin_password(TEXT, TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.create_validated_order(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, JSONB) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.get_admin_orders(TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.delete_admin_order(TEXT, TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.clear_admin_orders(TEXT) FROM PUBLIC;
 
 GRANT EXECUTE ON FUNCTION public.verify_admin_password(TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.change_admin_password(TEXT, TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.create_validated_order(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, JSONB) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_admin_orders(TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.delete_admin_order(TEXT, TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.clear_admin_orders(TEXT) TO anon, authenticated;
 
 -- 13. Enable Supabase Realtime on public catalog & interaction tables (orders excluded to prevent PII broadcasts)

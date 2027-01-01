@@ -14,6 +14,8 @@ import {
   Wilaya,
 } from '../types/menu';
 import {
+  SAUCE_OPTIONS,
+  appendSauceNoteToAddress,
   buildWhatsAppUrl,
   calculateSubtotal,
   calculateTotal,
@@ -29,7 +31,7 @@ import {
   resolveWilayaWhatsapp,
 } from '../utils/delivery';
 import { formatWhatsappDisplay, getClosedReasonText } from '../utils/store';
-import { fetchAuthoritativeCatalogForCheckout } from '../utils/supabaseSync';
+import { OrderSubmitResult, fetchAuthoritativeCatalogForCheckout } from '../utils/supabaseSync';
 import {
   MAX_ORDER_ADDRESS_LENGTH,
   MAX_ORDER_NAME_LENGTH,
@@ -62,7 +64,10 @@ interface CartDrawerProps {
   onRemoveBatchItem: (batchId: string, itemId: number) => void;
   onRemoveBatch: (batchId: string) => void;
   onClearCart: () => void;
-  onOrderSubmitted: (order: OrderRecord, zoneId?: string | null) => void;
+  onOrderSubmitted: (
+    order: OrderRecord,
+    zoneId?: string | null
+  ) => Promise<OrderSubmitResult> | OrderSubmitResult | void;
   onNotify: (msg: string) => void;
 }
 
@@ -99,6 +104,7 @@ export function CartDrawer({
     name: '',
     phone: '',
     address: '',
+    saucePreference: undefined,
     location: null,
   });
   const [error, setError] = useState<string | null>(null);
@@ -306,6 +312,10 @@ export function CartDrawer({
         priceChanged = true;
       }
       const finalTotal = calculateTotal(finalSubtotal, finalFee);
+      const storedAddress = appendSauceNoteToAddress(
+        normalizedForm.address,
+        normalizedForm.saucePreference
+      );
       const orderRecord: OrderRecord = {
         id: `ord_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         createdAt: new Date().toISOString(),
@@ -315,7 +325,8 @@ export function CartDrawer({
         branchName: matchedBranch?.name ?? normalizedForm.branch.trim(),
         customerName: normalizedForm.name,
         customerPhone: normalizedForm.phone,
-        address: normalizedForm.address,
+        address: storedAddress,
+        saucePreference: normalizedForm.saucePreference,
         items: authoritativeLines.map((l) => ({
           id: l.id,
           ar: l.ar,
@@ -327,17 +338,24 @@ export function CartDrawer({
         deliveryFee: finalFee,
         total: finalTotal,
       };
-      onOrderSubmitted(orderRecord, selectedZone?.id ?? null);
+      const submitRes = await onOrderSubmitted(orderRecord, selectedZone?.id ?? null);
       const liveWhatsapp = resolveWilayaWhatsapp(liveWilaya, whatsappNumber);
       const rawUrl = buildWhatsAppUrl(authoritativeLines, normalizedForm, liveWhatsapp.number, finalFee);
       const safeUrl = sanitizeExternalUrl(rawUrl);
-      onNotify(
-        priceChanged
-          ? `تم تحديث الأسعار الرسمية من الخادم — المجموع الفعلي: ${formatPrice(finalTotal)}`
-          : liveWhatsapp.isFallback
-            ? `تم تسجيل الطلب وإرساله إلى الرقم الافتراضي (${formatWhatsappDisplay(liveWhatsapp.number)})`
-            : `تم تسجيل الطلب وتجهيزه لواتساب ولاية ${liveWilaya?.name ?? ''}`
-      );
+      if (submitRes && !submitRes.ok) {
+        onNotify(
+          submitRes.error ||
+            'تم فتح واتساب لكن تعذّر تسجيل الطلب في قاعدة البيانات — تحقق من الاتصال'
+        );
+      } else {
+        onNotify(
+          priceChanged
+            ? `تم تحديث الأسعار الرسمية وتسجيل الطلب — المجموع الفعلي: ${formatPrice(finalTotal)}`
+            : liveWhatsapp.isFallback
+              ? `تم تسجيل الطلب وإرساله إلى الرقم الافتراضي (${formatWhatsappDisplay(liveWhatsapp.number)})`
+              : `تم تسجيل الطلب وتجهيزه لواتساب ولاية ${liveWilaya?.name ?? ''}`
+        );
+      }
       if (safeUrl) {
         const a = document.createElement('a');
         a.href = safeUrl;
@@ -733,6 +751,56 @@ export function CartDrawer({
                 placeholder="اسم الشارع، العمارة، معلم قريب"
                 className="w-full rounded-lg border border-white/15 bg-[#181818] px-3 py-2.5 text-sm text-white placeholder:text-neutral-500 focus:border-[#f7e300] focus:outline-none"
               />
+            </div>
+
+            {/* Optional Spicy & Mayonnaise Selector */}
+            <div className="rounded-xl border border-white/10 bg-[#181818] p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-black text-white">
+                  الحار والمايونيز <span className="text-[11px] font-bold text-neutral-400">(اختياري)</span>
+                </span>
+                {form.saucePreference && (
+                  <button
+                    type="button"
+                    data-testid="cart-sauce-clear-btn"
+                    onClick={() => setForm((prev) => ({ ...prev, saucePreference: undefined }))}
+                    className="text-[11px] font-bold text-neutral-400 hover:text-[#f7e300] cursor-pointer"
+                  >
+                    إلغاء الاختيار
+                  </button>
+                )}
+              </div>
+              <div
+                role="radiogroup"
+                aria-label="اختيار الحار والمايونيز"
+                className="grid grid-cols-2 gap-2"
+              >
+                {SAUCE_OPTIONS.map((opt) => {
+                  const active = form.saucePreference === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      data-testid={`cart-sauce-${opt.id}`}
+                      onClick={() =>
+                        setForm((prev) => ({
+                          ...prev,
+                          saucePreference: prev.saucePreference === opt.id ? undefined : opt.id,
+                        }))
+                      }
+                      className={`rounded-lg border px-2.5 py-2 text-xs font-black transition-colors cursor-pointer text-center ${
+                        active
+                          ? 'border-[#f7e300] bg-[#f7e300] text-[#0a0a0a]'
+                          : 'border-white/15 bg-[#121212] text-neutral-200 hover:border-[#f7e300]/50'
+                      }`}
+                    >
+                      {opt.id === 'both' ? 'نعم مع بعض (حار + مايونيز)' : opt.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <DeliveryMapPicker

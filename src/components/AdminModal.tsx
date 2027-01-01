@@ -75,7 +75,12 @@ interface AdminModalProps {
   onAdminPasswordChange: (newPassword: string) => void;
   onOpenItemComments: (item: MenuItem) => void;
   onToggleCommentOwnerHeart: (itemId: number, commentId: string) => void;
+  onDeleteOrder: (orderId: string) => void | Promise<void>;
+  onRefreshOrders?: () => void | Promise<void>;
   onClearOrders: () => void;
+  remoteMenuCount?: number | null;
+  expectedMenuCount?: number;
+  onSyncMissingMenuItems?: () => Promise<void>;
   onResetDefaults?: () => void;
   onNotify: (msg: string) => void;
 }
@@ -113,7 +118,12 @@ export function AdminModal({
   onAdminPasswordChange,
   onOpenItemComments,
   onToggleCommentOwnerHeart,
+  onDeleteOrder,
+  onRefreshOrders,
   onClearOrders,
+  remoteMenuCount = null,
+  expectedMenuCount = 0,
+  onSyncMissingMenuItems,
   onNotify,
 }: AdminModalProps) {
   const [authenticated, setAuthenticated] = useState(false);
@@ -134,6 +144,7 @@ export function AdminModal({
   const [failedAttempts, setFailedAttempts] = useState(0);
   const [lockoutUntil, setLockoutUntil] = useState(0);
   const [authMode, setAuthMode] = useState<'rpc' | 'legacy' | null>(null);
+  const [syncingMenu, setSyncingMenu] = useState(false);
   const [activeTab, setActiveTab] = useState<AdminTab>('items');
 
   // --- Items tab state ---
@@ -503,11 +514,9 @@ export function AdminModal({
       aria-modal="true"
       aria-labelledby="admin-modal-title"
       data-testid="admin-modal"
-      onClick={onClose}
     >
       <div
         className="my-6 w-full max-w-3xl rounded-2xl border border-white/15 bg-[#141414] p-5 sm:p-6 text-white shadow-2xl space-y-5"
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-white/10 pb-4">
           <h2 id="admin-modal-title" className="text-xl font-black text-white">
@@ -752,6 +761,34 @@ export function AdminModal({
                 تنبيه أمني: لتفعيل تشفير كلمة السر والتحقق من الأسعار على خادم قاعدة البيانات ومنع أي تلاعب خارجي، نفّذ ملف <span dir="ltr" className="font-mono text-[#f7e300]">supabase/schema.sql</span> المحدّث داخل SQL Editor في Supabase مرة واحدة.
               </div>
             )}
+            {onSyncMissingMenuItems &&
+              remoteMenuCount !== null &&
+              expectedMenuCount >= 20 &&
+              remoteMenuCount < 5 && (
+                <div
+                  role="alert"
+                  data-testid="admin-missing-menu-sync-banner"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-500/50 bg-red-950/50 px-4 py-3 text-xs text-red-100"
+                >
+                  <p className="font-bold leading-relaxed flex-1 min-w-[220px]">
+                    تنبيه هام لتسجيل الطلبات: جدول <span dir="ltr" className="font-mono text-[#f7e300]">menu_items</span> في Supabase يحتوي على{' '}
+                    <strong className="text-[#f7e300] tabular-nums">{remoteMenuCount}</strong> وجبة فقط من أصل{' '}
+                    <strong className="text-[#f7e300] tabular-nums">{expectedMenuCount}</strong> — لذلك لا تُسجَّل طلبات باقي الوجبات عند الضغط على واتساب. اضغط لمزامنة الوجبات الناقصة دون مسح تعديلاتك:
+                  </p>
+                  <button
+                    type="button"
+                    disabled={syncingMenu}
+                    data-testid="admin-sync-missing-menu-btn"
+                    onClick={() => {
+                      setSyncingMenu(true);
+                      void onSyncMissingMenuItems().finally(() => setSyncingMenu(false));
+                    }}
+                    className="rounded-lg bg-[#f7e300] px-3.5 py-2 text-xs font-black text-[#0a0a0a] hover:bg-[#ffed29] disabled:opacity-60 cursor-pointer shrink-0"
+                  >
+                    {syncingMenu ? 'جاري المزامنة...' : 'مزامنة الوجبات الناقصة الآن'}
+                  </button>
+                </div>
+              )}
             {/* Utility bar */}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#1a1a1a] p-3.5">
               <p className="text-xs text-neutral-300">
@@ -825,7 +862,10 @@ export function AdminModal({
               </button>
               <button
                 type="button"
-                onClick={() => setActiveTab('info')}
+                onClick={() => {
+                  setActiveTab('info');
+                  void onRefreshOrders?.();
+                }}
                 data-testid="admin-tab-info"
                 className={`shrink-0 grow rounded-lg py-2 px-3 text-xs font-black transition-colors cursor-pointer whitespace-nowrap ${
                   activeTab === 'info'
@@ -837,7 +877,10 @@ export function AdminModal({
               </button>
               <button
                 type="button"
-                onClick={() => setActiveTab('revenue')}
+                onClick={() => {
+                  setActiveTab('revenue');
+                  void onRefreshOrders?.();
+                }}
                 data-testid="admin-tab-revenue"
                 className={`shrink-0 grow rounded-lg py-2 px-3 text-xs font-black transition-colors cursor-pointer whitespace-nowrap ${
                   activeTab === 'revenue'
@@ -1767,6 +1810,8 @@ export function AdminModal({
                 comments={comments}
                 onOpenItemComments={onOpenItemComments}
                 onToggleCommentOwnerHeart={onToggleCommentOwnerHeart}
+                onDeleteOrder={onDeleteOrder}
+                onRefreshOrders={onRefreshOrders}
                 onClearOrders={onClearOrders}
               />
             )}
@@ -1777,6 +1822,8 @@ export function AdminModal({
                 wilayas={wilayas}
                 branches={branches}
                 orders={orders}
+                onDeleteOrder={onDeleteOrder}
+                onRefreshOrders={onRefreshOrders}
               />
             )}
           </div>

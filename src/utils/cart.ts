@@ -7,6 +7,7 @@ import {
   MenuItem,
   OrderFormState,
   OrderValidationResult,
+  SaucePreference,
 } from '../types/menu';
 import { CLOSE_HOUR, DELIVERY_MIN_FEE, OPEN_HOUR, WHATSAPP_NUMBER } from '../data/menu';
 import {
@@ -20,6 +21,52 @@ import {
   sanitizePrice,
   sanitizeQuantity,
 } from './security';
+
+export const SAUCE_OPTIONS: { id: SaucePreference; label: string; shortLabel: string }[] = [
+  { id: 'both', label: 'نعم مع بعض (حار + مايونيز)', shortLabel: 'حار + مايونيز' },
+  { id: 'spicy', label: 'الحار فقط', shortLabel: 'الحار فقط' },
+  { id: 'mayo', label: 'المايونيز فقط', shortLabel: 'المايونيز فقط' },
+  { id: 'none', label: 'لا للاثنين (بدون حار وبدون مايونيز)', shortLabel: 'لا للاثنين' },
+];
+
+const SAUCE_NOTE_PREFIX = 'الحار والمايونيز: ';
+
+export function getSaucePreferenceLabel(pref?: SaucePreference | null): string {
+  if (!pref) return '';
+  return SAUCE_OPTIONS.find((opt) => opt.id === pref)?.label ?? '';
+}
+
+export function getSaucePreferenceShortLabel(pref?: SaucePreference | null): string {
+  if (!pref) return '';
+  return SAUCE_OPTIONS.find((opt) => opt.id === pref)?.shortLabel ?? '';
+}
+
+export function appendSauceNoteToAddress(
+  address: string,
+  pref?: SaucePreference | null
+): string {
+  const cleanAddr = sanitizePlainText(address, MAX_ORDER_ADDRESS_LENGTH);
+  const label = getSaucePreferenceShortLabel(pref);
+  if (!label) return cleanAddr;
+  const tag = `[${SAUCE_NOTE_PREFIX}${label}]`;
+  const maxBase = Math.max(1, MAX_ORDER_ADDRESS_LENGTH - tag.length - 1);
+  return `${cleanAddr.slice(0, maxBase).trim()} ${tag}`.trim();
+}
+
+export function extractSauceFromAddress(address: string): {
+  cleanAddress: string;
+  sauceLabel: string | null;
+} {
+  const raw = typeof address === 'string' ? address : '';
+  const match = /\s*\[الحار والمايونيز:\s*([^\]]+)\]\s*$/.exec(raw);
+  if (!match) {
+    return { cleanAddress: raw.trim(), sauceLabel: null };
+  }
+  return {
+    cleanAddress: raw.slice(0, match.index).trim(),
+    sauceLabel: match[1].trim() || null,
+  };
+}
 
 export function buildCartLines(menu: MenuItem[], cart: CartMap): CartLine[] {
   return menu
@@ -119,7 +166,13 @@ export function buildWhatsAppOrderMessage(
     '',
     `المجموع الفرعي: ${subtotal} دج`,
     `تكلفة التوصيل: ${safeFee} دج`,
-    `المجموع الإجمالي: ${total} دج`,
+    `المجموع الإجمالي: ${total} دج`
+  );
+  const sauceLabel = getSaucePreferenceLabel(form.saucePreference);
+  if (sauceLabel) {
+    rows.push(`الحار والمايونيز: ${sauceLabel}`);
+  }
+  rows.push(
     '',
     `الاسم: ${sanitizePlainText(form.name, MAX_ORDER_NAME_LENGTH)}`,
     `الهاتف: ${sanitizePlainText(form.phone, MAX_ORDER_PHONE_LENGTH)}`,

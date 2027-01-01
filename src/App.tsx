@@ -61,11 +61,13 @@ import {
   slugifyDeliveryId,
 } from './utils/delivery';
 import {
+  OrderSubmitResult,
   clearOrdersRemote,
   deleteBranchRemote,
   deleteCategoryRemote,
   deleteDeliveryZoneRemote,
   deleteMenuItemRemote,
+  deleteOrderRemote,
   deleteWilayaRemote,
   fetchAllSupabaseData,
   fetchOrdersRemote,
@@ -75,6 +77,7 @@ import {
   seedDefaultsToSupabase,
   submitOrderSecureRemote,
   subscribeToSupabaseChanges,
+  syncMissingDefaultMenuItemsRemote,
   upsertBranchRemote,
   upsertCategoryRemote,
   upsertDeliveryZoneRemote,
@@ -157,6 +160,7 @@ export default function App() {
   );
   // Customer orders contain PII (names, phones, addresses) — keep strictly in memory for authenticated admin only
   const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [remoteMenuCount, setRemoteMenuCount] = useState<number | null>(null);
   const [likes, setLikes] = useState<LikesMap>(() =>
     safeLoadStorage<LikesMap>(LIKES_STORAGE_KEY, {})
   );
@@ -210,9 +214,10 @@ export default function App() {
   useEffect(() => {
     let active = true;
     const syncFromCloud = async () => {
-      const payload = await fetchAllSupabaseData({ includeOrders: adminAuthenticated });
+      const payload = await fetchAllSupabaseData({ includeOrders: false });
       if (!active) return;
       if (payload.categories) setCategories(payload.categories);
+      if (payload.menuRowCount !== null) setRemoteMenuCount(payload.menuRowCount);
       if (payload.menu) {
         const catsCount = payload.categories?.length ?? categories.length;
         setMenu(reconcileMenuWithDefaults(payload.menu, DEFAULT_MENU, catsCount));
@@ -225,12 +230,15 @@ export default function App() {
       if (payload.storeSettings) {
         setStoreSettings(normalizeStoreSettings(stripSensitiveSettings(payload.storeSettings)));
       }
-      if (adminAuthenticated && payload.orders) setOrders(payload.orders);
       if (payload.likeRows) {
         setLikes((prev) => mergeRemoteLikesWithLocal(prev, payload.likeRows!));
       }
       if (payload.commentRows) {
         setComments((prev) => mergeRemoteCommentsWithLocal(prev, payload.commentRows!));
+      }
+      if (adminAuthenticated) {
+        const remoteOrders = await fetchOrdersRemote(adminSessionPasswordRef.current);
+        if (active && remoteOrders) setOrders(remoteOrders);
       }
     };
 
@@ -442,8 +450,11 @@ export default function App() {
     });
   }
 
-  function handleAdminPasswordChange(_newPassword: string) {
-    // Password is never stored in client React state or localStorage
+  function handleAdminPasswordChange(newPassword: string) {
+    // Keep verified password strictly in memory so order RPCs continue working after password change
+    if (adminAuthenticated && newPassword.trim()) {
+      adminSessionPasswordRef.current = newPassword.trim();
+    }
     setStoreSettings((prev) => normalizeStoreSettings(stripSensitiveSettings(prev)));
   }
 
@@ -793,23 +804,76 @@ export default function App() {
     setSelectedCategories((prev) => toggleCategorySelection(prev, catId));
   }
 
-  function handleOrderSubmitted(order: OrderRecord, zoneId?: string | null) {
+  async function handleOrderSubmitted(
+    order: OrderRecord,
+    zoneId?: string | null
+  ): Promise<OrderSubmitResult> {
     const safeOrder = sanitizeOrderRecord(order);
-    if (adminAuthenticated) {
-      setOrders((prev) => [safeOrder, ...prev]);
+    const res = await submitOrderSecureRemote(safeOrder, zoneId);
+    if (res.ok && adminAuthenticated) {
+      setOrders((prev) => {
+        const exists = prev.some((o) => o.id === res.order.id);
+        return exists
+          ? prev.map((o) => (o.id === res.order.id ? res.order : o))
+          : [res.order, ...prev];
+      });
     }
-    void submitOrderSecureRemote(safeOrder, zoneId).then((res) => {
-      if (res.ok && adminAuthenticated) {
-        setOrders((prev) => prev.map((o) => (o.id === safeOrder.id ? res.order : o)));
-      }
-    });
+    return res;
+  }
+
+  async function handleRefreshOrders(): Promise<void> {
+    if (!adminAuthenticated) return;
+    const remoteOrders = await fetchOrdersRemote(adminSessionPasswordRef.current);
+    if (remoteOrders) {
+      setOrders(remoteOrders);
+    }
+  }
+
+  async function handleDeleteOrder(orderId: string): Promise<void> {
+    if (!adminAuthenticated) return;
+    const previous = orders;
+    setOrders((prev) => prev.filter((o) => o.id !== orderId));
+    const res = await deleteOrderRemote(orderId, adminSessionPasswordRef.current);
+    if (!res.ok) {
+      setOrders(previous);
+      notify(res.error || 'تعذّر حذف الطلب من Supabase');
+      return;
+    }
+    notify('تم حذف الطلب وتحديث المداخيل وعدد الطلبات');
+  }
+
+  async function handleSyncMissingMenuItems(): Promise<void> {
+    const res = await syncMissingDefaultMenuItemsRemote(MENU_CATEGORIES, DEFAULT_MENU);
+    if (!res.ok) {
+      notify(res.error || 'تعذّرت مزامنة الوجبات في Supabase');
+      return;
+    }
+    const payload = await fetchAllSupabaseData({ includeOrders: false });
+    if (payload.menuRowCount !== null) setRemoteMenuCount(payload.menuRowCount);
+    if (payload.menu) {
+      setMenu(
+        reconcileMenuWithDefaults(payload.menu, DEFAULT_MENU, payload.categories?.length ?? categories.length)
+      );
+    }
+    notify(
+      res.inserted > 0
+        ? `تمت مزامنة ${res.inserted} وجبة في Supabase — تسجيل جميع الطلبات مفعّل الآن`
+        : 'جميع الوجبات متزامنة بالفعل في Supabase'
+    );
   }
 
   function handleClearOrders() {
     if (!adminAuthenticated) return;
+    const previous = orders;
     setOrders([]);
-    void clearOrdersRemote(adminSessionPasswordRef.current);
-    notify('تم تصفير سجل الطلبات');
+    void clearOrdersRemote(adminSessionPasswordRef.current).then((ok) => {
+      if (!ok) {
+        setOrders(previous);
+        notify('تعذّر تصفير سجل الطلبات من Supabase');
+      } else {
+        notify('تم تصفير سجل الطلبات');
+      }
+    });
   }
 
   function handleToggleLike(itemId: number) {
@@ -1049,7 +1113,12 @@ export default function App() {
         onAdminPasswordChange={handleAdminPasswordChange}
         onOpenItemComments={(item) => setActiveCommentItemId(item.id)}
         onToggleCommentOwnerHeart={handleToggleCommentOwnerHeart}
+        onDeleteOrder={handleDeleteOrder}
+        onRefreshOrders={handleRefreshOrders}
         onClearOrders={handleClearOrders}
+        remoteMenuCount={remoteMenuCount}
+        expectedMenuCount={DEFAULT_MENU.length}
+        onSyncMissingMenuItems={handleSyncMissingMenuItems}
         onResetDefaults={handleResetDefaults}
         onNotify={notify}
       />
